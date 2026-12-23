@@ -1,0 +1,17 @@
+[package]
+name = "pivrust"
+description = "Particle image velocimetry: multi-pass correlation, ensemble correlation, wavelet optical flow, validation and uncertainty"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords = ["piv", "velocimetry", "fluid", "optical-flow", "correlation"]
+categories = ["science", "computer-vision"]
+
+[dependencies]
+delaunator = "1"
+matrixmultiply = "0.3"
+rayon = "1.10"
+rustfft = "6.4"

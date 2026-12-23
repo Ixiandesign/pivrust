@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["crates/pivrust", "bindings/python"]
+default-members = ["crates/pivrust"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+authors = ["Kaden Mahoney"]
+repository = "https://github.com/Ixiandesign/pivrust"
+
+# Rust neither reorders nor fuses floating point operations on its own, so results do not depend on the optimisation level.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[profile.dev]
+opt-level = 1
+
+[profile.test]
+opt-level = 2

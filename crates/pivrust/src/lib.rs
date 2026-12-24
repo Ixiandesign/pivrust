@@ -4,6 +4,8 @@ pub mod error;
 pub mod field;
 pub mod image;
 mod interpolate;
+#[cfg(feature = "io")]
+pub mod io;
 pub mod machining;
 pub mod mask;
 #[doc(hidden)]

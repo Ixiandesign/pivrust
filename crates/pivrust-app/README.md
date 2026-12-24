@@ -11,7 +11,8 @@ image, save the results. No programming needed.
 your user account and needs no administrator rights. The installer is not signed, so Windows may warn; compare the file
 with the published `SHA256SUMS` if in doubt. The command-line program `pivrust.exe` is installed beside the app.
 
-**Linux**: a `.deb` package and an AppImage are in the same place.
+**Linux** (x86-64, glibc 2.35 or newer, such as Ubuntu 22.04): a `.deb` package and an AppImage are in the same place.
+Install the package with `sudo apt install ./pivrust-app_*.deb`, or make the AppImage executable with `chmod +x` and start it.
 
 **From source**, also on macOS, with [Rust](https://rustup.rs) 1.95 or newer:
 

@@ -69,6 +69,25 @@ main = true
 [[package.metadata.packager.binaries]]
 path = "pivrust"
 
+# The window libraries are loaded while the program runs, so the packager cannot see that they are needed.
+[package.metadata.packager.deb]
+depends = [
+    "libc6",
+    "libegl1",
+    "libvulkan1",
+    "libwayland-client0",
+    "libx11-6",
+    "libx11-xcb1",
+    "libxcursor1",
+    "libxi6",
+    "libxkbcommon0",
+    "libxkbcommon-x11-0",
+]
+
+# Libraries that belong to the graphics driver or the desktop itself must come from the system.
+[package.metadata.packager.appimage]
+libs = ["libXcursor.so.1", "libXi.so.6", "libxkbcommon.so.0", "libxkbcommon-x11.so.0"]
+
 [package.metadata.packager.nsis]
 # no administrator needed
 installer-mode = "currentUser"

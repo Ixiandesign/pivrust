@@ -58,9 +58,11 @@ jobs:
             cargo about generate -m "crates/pivrust-$program/Cargo.toml" -c about.toml -o "crates/pivrust-app/THIRD-PARTY-$program.html" about.hbs
           done
       # The packager would fetch this file itself, but only its owner could run it then, and the AppImage tool refuses that.
-      - name: Start script of the AppImage
+      - name: Parts of the AppImage
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcursor1 libxi6 libxkbcommon0 libxkbcommon-x11-0
           tools="$HOME/.cache/.cargo-packager/AppImage"
           mkdir -p "$tools"
           curl -fsSL -o "$tools/AppRun-x86_64" https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
@@ -96,18 +98,6 @@ jobs:
           $run = Start-Process $place.FullName -PassThru
           if (-not $run.WaitForExit(120000)) { $run.Kill(); throw "the program did not finish its trial" }
           if (-not (Test-Path $env:PIVRUST_TRIAL)) { throw "the program made no picture" }
-      - name: Install and try it
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb mesa-vulkan-drivers ./target/installer/*.deb
-          pivrust --version
-          for program in pivrust-app ./target/installer/*.AppImage; do
-            chmod +x "$program" 2>/dev/null || true
-            picture="$PWD/target/installer/window-$(basename "$program").png"
-            APPIMAGE_EXTRACT_AND_RUN=1 PIVRUST_TRIAL="$picture" timeout 180 xvfb-run -a "$program"
-            test -s "$picture"
-          done
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
@@ -119,9 +109,55 @@ jobs:
             target/installer/*.tar.gz
             target/installer/*.png
 
+  # In bare containers, because a build machine has libraries that a user may not have.
+  try-linux:
+    needs: [systems, build]
+    if: contains(needs.systems.outputs.list, 'ubuntu')
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04"]
+        package: [deb, AppImage]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ubuntu-22.04
+          path: files
+      - name: A screen and a graphics driver
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers
+      - name: Install and try the package
+        if: matrix.package == 'deb'
+        run: |
+          apt-get install -y --no-install-recommends ./files/*.deb
+          pivrust --version
+          PIVRUST_TRIAL="$PWD/window.png" timeout 180 xvfb-run -a pivrust-app
+          test -s window.png
+      - name: Try the AppImage
+        if: matrix.package == 'AppImage'
+        run: |
+          # what every desktop has
+          apt-get install -y --no-install-recommends libegl1 libvulkan1 libwayland-client0 libx11-6 libx11-xcb1
+          chmod +x files/*.AppImage
+          export APPIMAGE_EXTRACT_AND_RUN=1 PIVRUST_TRIAL="$PWD/window.png"
+          timeout 180 xvfb-run -a ./files/*.AppImage
+          test -s window.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: window-${{ matrix.package }}-${{ matrix.image == 'ubuntu:22.04' && '22' || '24' }}
+          path: window.png
+
   draft:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, try-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

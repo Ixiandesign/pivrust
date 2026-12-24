@@ -9,12 +9,14 @@ pub mod delaunay;
 pub mod fft;
 pub mod filters;
 pub mod fitpack;
+pub mod gaps;
 pub mod interp;
 #[cfg(target_arch = "x86_64")]
 mod kernel;
 pub mod label;
 pub mod linalg;
 pub mod lstsq;
+pub mod random;
 pub mod real;
 pub mod regrid;
 pub mod simd;

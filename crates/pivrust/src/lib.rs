@@ -1,6 +1,20 @@
 //! Particle image velocimetry.
+pub mod correlate;
+pub mod error;
+pub mod field;
+pub mod image;
+mod interpolate;
+pub mod machining;
+pub mod mask;
 #[doc(hidden)]
 pub mod numerics;
-pub mod machining;
+pub mod piv;
 pub mod post;
+pub mod synthetic;
+pub mod validate;
 pub mod wofv;
+
+pub use error::{Error, Result};
+pub use field::{Status, Units, VectorField};
+pub use image::{Image, Roi};
+pub use mask::Mask;

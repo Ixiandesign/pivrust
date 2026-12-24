@@ -10,8 +10,27 @@ repository.workspace = true
 keywords = ["piv", "velocimetry", "fluid", "optical-flow", "correlation"]
 categories = ["science", "computer-vision"]
 
+exclude = ["tests/data"]
+
+[features]
+default = ["io"]
+# Reading and writing images, configuration files and batch runs. Without it the crate needs no file access.
+io = ["serde", "dep:image", "dep:tiff", "dep:toml", "dep:serde_json"]
+# Serialise settings and results with serde.
+serde = ["dep:serde"]
+
 [dependencies]
 delaunator = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tiff"], optional = true }
+libm = "0.2"
 matrixmultiply = "0.3"
 rayon = "1.10"
 rustfft = "6.4"
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+thiserror = "2"
+tiff = { version = "0.11", optional = true }
+toml = { version = "1", optional = true }
+
+[package.metadata.docs.rs]
+all-features = true

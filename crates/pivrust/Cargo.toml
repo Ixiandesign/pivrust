@@ -10,7 +10,8 @@ repository.workspace = true
 keywords = ["piv", "velocimetry", "fluid", "optical-flow", "correlation"]
 categories = ["science", "computer-vision"]
 
-exclude = ["tests/data"]
+# the reference data is large, and these tests need it
+exclude = ["tests/data", "tests/wofv_matrices.rs"]
 
 [lints]
 workspace = true

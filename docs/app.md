@@ -12,7 +12,8 @@ setting for an explanation.
 2. **Suggest settings** (in *Analysis*) measures the particles and displacements in the current pair and chooses windows. Read
    the notes it leaves at the bottom of the window.
 3. **Analyse pair** (`Ctrl+Enter`). Black arrows are measured, orange ones filled in, orange crosses rejected.
-4. Look at the result. Choose what the colours show under **Display**; point at a vector for its numbers.
+4. Look at the result. Choose what the colours show under **Display**; point at a vector for its numbers, or for the reason
+   why it was rejected.
 5. Change settings if needed and analyse again. Then press **Analyse all**.
 6. **Save results…** writes all fields and the settings into a folder: CSV, NumPy, MATLAB, ParaView, NetCDF, Tecplot, JSON and plots.
 

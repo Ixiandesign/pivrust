@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use super::{Column, Table};
-use crate::{Status, VectorField};
+use crate::{Reason, Status, VectorField};
 
 const FIRST_LINE: &str = "# pivrust vector field";
 
@@ -27,7 +27,7 @@ fn status(name: &str) -> Option<Status> {
 pub(super) fn csv(field: &VectorField, extra: &[Column]) -> Vec<u8> {
     let mut out = format!("{FIRST_LINE}; length={}; velocity={}\n", field.units.length, field.units.velocity);
     let estimated = !field.uncertainty_u.is_empty();
-    out += "x,y,u,v,status,correlation,peak_ratio";
+    out += "x,y,u,v,status,reason,correlation,peak_ratio";
     if estimated {
         out += ",uncertainty_u,uncertainty_v";
     }
@@ -38,7 +38,8 @@ pub(super) fn csv(field: &VectorField, extra: &[Column]) -> Vec<u8> {
     for k in 0..field.len() {
         let (x, y) = (field.x[k % field.columns()], field.y[k / field.columns()]);
         let (u, v, kind) = (field.u[k], field.v[k], name(field.status[k]));
-        let _ = write!(out, "{x},{y},{u},{v},{kind},{},{}", field.correlation[k], field.peak_ratio[k]);
+        let reason = field.reason[k].map_or("", Reason::name);
+        let _ = write!(out, "{x},{y},{u},{v},{kind},{reason},{},{}", field.correlation[k], field.peak_ratio[k]);
         if estimated {
             let _ = write!(out, ",{},{}", field.uncertainty_u[k], field.uncertainty_v[k]);
         }
@@ -100,7 +101,8 @@ pub(super) fn read_csv(content: &str) -> Result<VectorField, String> {
     let empty = vec![f64::NAN; size];
     let mut field = VectorField::new(x, y, empty.clone(), empty).map_err(|e| e.to_string())?;
     let find = |name: &str| names.iter().position(|n| own && n == name);
-    let (kind, correlation, ratio) = (find("status"), find("correlation"), find("peak_ratio"));
+    let (kind, why) = (find("status"), find("reason"));
+    let (correlation, ratio) = (find("correlation"), find("peak_ratio"));
     let uncertainty = find("uncertainty_u").zip(find("uncertainty_v"));
     if uncertainty.is_some() {
         (field.uncertainty_u, field.uncertainty_v) = (vec![f32::NAN; size], vec![f32::NAN; size]);
@@ -114,6 +116,8 @@ pub(super) fn read_csv(content: &str) -> Result<VectorField, String> {
         let present = !(field.u[k] + field.v[k]).is_nan();
         let stated = kind.and_then(|k| row.get(k)).and_then(|s| status(s));
         field.status[k] = stated.unwrap_or(if present { Status::Valid } else { Status::Rejected });
+        let why = why.and_then(|k| row.get(k));
+        field.reason[k] = why.and_then(|name| Reason::ALL.into_iter().find(|r| r.name() == *name));
         let slim =
             |k: Option<usize>| k.and_then(|k| row.get(k)).and_then(|p| p.parse::<f32>().ok()).unwrap_or(f32::NAN);
         (field.correlation[k], field.peak_ratio[k]) = (slim(correlation), slim(ratio));
@@ -137,7 +141,8 @@ pub(super) fn tecplot(field: &VectorField, table: &Table) -> Vec<u8> {
     let mut names = vec![label("x", &field.units.length), label("y", &field.units.length)];
     names.extend(table.columns.iter().map(|(name, unit, _)| label(name, unit)));
     let mut out = format!(
-        "TITLE = \"pivrust vector field\"\n# status: 0 valid, 1 second peak, 2 replaced, 3 rejected, 4 masked; missing values are 0\nVARIABLES = {}\nZONE I={}, J={}, F=POINT\n",
+        "TITLE = \"pivrust vector field\"\n# status: 0 valid, 1 second peak, 2 replaced, 3 rejected, 4 masked\n# reason: {}\n# missing values are 0\nVARIABLES = {}\nZONE I={}, J={}, F=POINT\n",
+        super::reasons(),
         names.join(", "),
         field.columns(),
         field.rows()
@@ -171,6 +176,8 @@ pub(super) fn read_json(content: &str) -> Result<VectorField, String> {
         u: Vec<Option<f64>>,
         v: Vec<Option<f64>>,
         status: Vec<Status>,
+        #[serde(default)]
+        reason: Vec<Option<Reason>>,
         correlation: Vec<Option<f32>>,
         peak_ratio: Vec<Option<f32>>,
         uncertainty_u: Vec<Option<f32>>,
@@ -186,6 +193,7 @@ pub(super) fn read_json(content: &str) -> Result<VectorField, String> {
         (slim(raw.correlation), slim(raw.peak_ratio), slim(raw.uncertainty_u), slim(raw.uncertainty_v));
     let fits = |n: usize| n == size || n == 0;
     if raw.status.len() != size
+        || !fits(raw.reason.len())
         || correlation.len() != size
         || ratio.len() != size
         || !fits(eu.len())
@@ -194,6 +202,9 @@ pub(super) fn read_json(content: &str) -> Result<VectorField, String> {
         return Err("the arrays differ in length".into());
     }
     (field.status, field.correlation, field.peak_ratio) = (raw.status, correlation, ratio);
+    if !raw.reason.is_empty() {
+        field.reason = raw.reason;
+    }
     (field.uncertainty_u, field.uncertainty_v, field.units) = (eu, ev, raw.units);
     Ok(field)
 }

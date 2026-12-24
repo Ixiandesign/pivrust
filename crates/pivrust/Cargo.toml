@@ -34,7 +34,7 @@ rayon = "1.10"
 resvg = { version = "0.51", optional = true }
 rustfft = "6.4"
 serde = { version = "1", features = ["derive"], optional = true }
-serde_json = { version = "1", optional = true }
+serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
 thiserror = "2"
 tiff = { version = "0.11", optional = true }
 toml = { version = "1", optional = true }

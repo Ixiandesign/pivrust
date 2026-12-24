@@ -41,6 +41,9 @@ On clean images, filters add error. Use them against a visible fault:
 - **Windows.** The first pass must be four times as wide as the largest displacement; the last decides what you can
   see. Structures smaller than about twice the last window are damped, and with uniform windows, ones a little smaller than
   the window appear upside down. If there are not ten particles in the last window, make it larger.
+- **Flat windows.** Where the flow changes fast in one direction only, as along a wall or across a shear zone, windows may
+  be long and flat: `64x16:32x8` on the command line, `window = [64, 16]` in a settings file. They resolve the fast change
+  and still hold enough particles.
 - **Step.** Half the window (50 % overlap) is usual. A smaller step gives more vectors but not independent ones.
 - **`weighting = "gaussian"`** resolves structures a third smaller, with more scatter in noisy images.
 - **`fast`, `default`, `accurate`.** The presets differ in care, not in kind. `accurate` takes about four times as long as the default
@@ -54,6 +57,9 @@ On clean images, filters add error. Use them against a visible fault:
 
 Rejected vectors stay empty until you ask for a fill. That is on purpose: a filled-in value is a guess.
 
+- **Why vectors are missing** stands in the summary, in the files under `reason` and in the app beside the vector. *No
+  peak*: nothing to see there. *Correlation* or *peak ratio*: too few particles in common, so check light, pulse
+  separation and window size. *Neighbours*: a wrong peak, or a structure too small for the grid.
 - **Up to about 5 % rejected** is normal. Many more point to the recording or to windows that are too small.
 - **Rejected vectors in clusters** mean a local cause: a reflection, a shadow, a strong gradient, a wall without a mask.
 - **Good-looking vectors rejected** at the core of small vortices: raise `median_threshold`.

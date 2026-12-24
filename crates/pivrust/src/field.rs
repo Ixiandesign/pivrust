@@ -25,6 +25,68 @@ impl Status {
     }
 }
 
+/// Which check a vector failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
+#[non_exhaustive]
+pub enum Reason {
+    /// The windows showed no correlation peak, for example because one of them holds no particles.
+    NoPeak,
+    /// Outside the allowed range of `u` or `v`.
+    Limits,
+    /// The correlation is too low.
+    Correlation,
+    /// The highest peak does not stand out from the second.
+    PeakRatio,
+    /// Too far from the mean of the field.
+    Deviation,
+    /// Unlike its neighbours: the median test.
+    Neighbours,
+    /// Taken out by hand.
+    ByHand,
+}
+
+impl Reason {
+    /// All reasons, in the order in which the checks run.
+    pub const ALL: [Self; 7] = [
+        Self::NoPeak,
+        Self::Limits,
+        Self::Correlation,
+        Self::PeakRatio,
+        Self::Deviation,
+        Self::Neighbours,
+        Self::ByHand,
+    ];
+
+    /// The name in files, such as `peak_ratio`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::NoPeak => "no_peak",
+            Self::Limits => "limits",
+            Self::Correlation => "correlation",
+            Self::PeakRatio => "peak_ratio",
+            Self::Deviation => "deviation",
+            Self::Neighbours => "neighbours",
+            Self::ByHand => "by_hand",
+        }
+    }
+}
+
+/// In words, such as "unlike its neighbours".
+impl std::fmt::Display for Reason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NoPeak => "no correlation peak",
+            Self::Limits => "outside the limits",
+            Self::Correlation => "correlation too low",
+            Self::PeakRatio => "second peak too high",
+            Self::Deviation => "too far from the mean",
+            Self::Neighbours => "unlike its neighbours",
+            Self::ByHand => "taken out by hand",
+        })
+    }
+}
+
 /// The units of a field, for labels and file headers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -59,6 +121,9 @@ pub struct VectorField {
     pub v: Vec<f64>,
     /// Where each vector comes from.
     pub status: Vec<Status>,
+    /// Which check the vector of the highest peak failed, or `None` if it passed them all. It stays when the vector was
+    /// replaced by that of the second peak or filled in, so it also tells what was wrong there.
+    pub reason: Vec<Option<Reason>>,
     /// Correlation coefficient of the two windows at the measured displacement, from -1 to 1.
     pub correlation: Vec<f32>,
     /// Height of the highest correlation peak over the second highest.
@@ -85,6 +150,7 @@ impl VectorField {
         let status = u.iter().zip(&v).map(|(a, b)| if (a + b).is_nan() { Status::Rejected } else { Status::Valid });
         Ok(Self {
             status: status.collect(),
+            reason: vec![None; size],
             correlation: vec![f32::NAN; size],
             peak_ratio: vec![f32::NAN; size],
             x,
@@ -141,6 +207,11 @@ impl VectorField {
     /// Length of each vector.
     pub fn magnitude(&self) -> Vec<f64> {
         self.u.iter().zip(&self.v).map(|(u, v)| u.hypot(*v)).collect()
+    }
+
+    /// Empty the vector at `k` because of `reason`.
+    pub fn reject(&mut self, k: usize, reason: Reason) {
+        (self.u[k], self.v[k], self.status[k], self.reason[k]) = (f64::NAN, f64::NAN, Status::Rejected, Some(reason));
     }
 
     /// Share of measured vectors among those outside the mask, from 0 to 1.

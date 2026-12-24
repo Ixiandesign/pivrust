@@ -80,6 +80,7 @@ pub mod preprocess;
 #[cfg(feature = "io")]
 pub mod render;
 pub mod sample;
+mod size;
 pub mod statistics;
 pub mod suggest;
 pub mod synthetic;
@@ -88,6 +89,7 @@ pub mod validate;
 pub mod wofv;
 
 pub use error::{Error, Result};
-pub use field::{Status, Units, VectorField};
+pub use field::{Reason, Status, Units, VectorField};
 pub use image::{Image, Roi};
 pub use mask::Mask;
+pub use size::Size;

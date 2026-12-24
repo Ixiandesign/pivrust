@@ -12,7 +12,7 @@ use std::path::Path;
 
 pub use images::{frame_count, read_frame, read_image, write_image, Depth};
 
-use crate::{Error, Result, Status, VectorField};
+use crate::{Error, Reason, Result, Status, VectorField};
 
 /// A further quantity to write beside the vectors, one value per grid point.
 #[derive(Clone, Copy, Debug)]
@@ -109,7 +109,7 @@ pub fn read_field(path: &Path) -> Result<VectorField> {
 
 /// All quantities as numbers, for the formats that know nothing else.
 struct Table<'a> {
-    /// Name, unit and values. The status is a number: see [`code`].
+    /// Name, unit and values. Status and reason are numbers: see [`code`] and [`reason_code`].
     columns: Vec<(&'a str, &'a str, Vec<f64>)>,
 }
 
@@ -121,6 +121,7 @@ impl<'a> Table<'a> {
             ("u", velocity, field.u.clone()),
             ("v", velocity, field.v.clone()),
             ("status", "", field.status.iter().map(|s| f64::from(code(*s))).collect()),
+            ("reason", "", field.reason.iter().map(|r| f64::from(reason_code(*r))).collect()),
             ("correlation", "", wide(&field.correlation)),
             ("peak_ratio", "", wide(&field.peak_ratio)),
         ];
@@ -142,6 +143,17 @@ fn code(status: Status) -> u8 {
         Status::Rejected => 3,
         Status::Masked => 4,
     }
+}
+
+/// Number of a reason in the same formats: 0 for none, then as in [`Reason::ALL`].
+fn reason_code(reason: Option<Reason>) -> u8 {
+    reason.and_then(|r| Reason::ALL.iter().position(|a| *a == r)).map_or(0, |k| k as u8 + 1)
+}
+
+/// The meaning of these numbers, in words.
+fn reasons() -> String {
+    let names = Reason::ALL.iter().map(|r| format!("{} {}", reason_code(Some(*r)), r.name().replace('_', " ")));
+    std::iter::once("0 none".to_string()).chain(names).collect::<Vec<_>>().join(", ")
 }
 
 pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<()> {

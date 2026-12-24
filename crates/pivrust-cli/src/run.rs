@@ -48,7 +48,8 @@ pub struct Args {
     /// Which images belong together: pairs (1-2, 3-4), successive (1-2, 2-3), reference (1-2, 1-3) or skip=N
     #[arg(long, value_parser = args::pairing, help_heading = "Analysis")]
     pairing: Option<Pairing>,
-    /// Interrogation windows and steps in px, pass by pass, for example 64:32,32:16
+    /// Interrogation windows and steps in px, pass by pass, for example 64:32,32:16, or as width x height,
+    /// 128x32:64x16,64x16:32x8
     #[arg(long, value_name = "WINDOW:STEP,...", value_delimiter = ',', value_parser = args::pass, help_heading = "Analysis")]
     windows: Vec<Pass>,
     /// Part of the image to analyse

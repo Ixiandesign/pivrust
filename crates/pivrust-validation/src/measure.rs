@@ -87,10 +87,10 @@ impl Verdicts {
             }
             if (field.u[k] - u).hypot(field.v[k] - v) < 1.0 {
                 self.right += 1;
-                self.right_rejected += usize::from(rejected[k]);
+                self.right_rejected += usize::from(rejected[k].is_some());
             } else {
                 self.wrong += 1;
-                self.wrong_kept += usize::from(!rejected[k]);
+                self.wrong_kept += usize::from(rejected[k].is_none());
             }
         }
     }

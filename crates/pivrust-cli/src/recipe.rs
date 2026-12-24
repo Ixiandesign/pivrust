@@ -49,7 +49,7 @@ impl Args {
             let config = read(path)?;
             config.calibration.check()?;
             // the largest window decides how large an image must be
-            let side = config.piv.passes.iter().map(|p| p.window).max().unwrap_or(0).max(1) * 4;
+            let side = config.piv.passes.iter().map(|p| p.window.width.max(p.window.height)).max().unwrap_or(1) * 4;
             let settings = Settings { roi: None, ..config.piv.clone() };
             settings.check(side, side)?;
             if let Some(view) = &config.rectify {

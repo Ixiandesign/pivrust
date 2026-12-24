@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use pivrust::batch::{run, Frames, Pairing};
 use pivrust::config::{Config, Method, Rectify};
 use pivrust::io::{write_image, Depth};
+use pivrust::piv::Pass;
 use pivrust::preprocess::Step;
 use pivrust::synthetic::{flow, Scene};
 use pivrust::{Error, Image, Mask, Status};
@@ -112,6 +113,21 @@ fn a_config_survives_a_round_trip_and_names_mistakes() {
     )
     .unwrap();
     assert_eq!((short.method, short.pairing, short.piv.passes.len()), (Method::OpticalFlow, Pairing::Skip(3), 1));
+}
+
+#[test]
+fn a_recipe_gives_one_number_for_square_windows_and_two_for_others() {
+    let read = |lines: &str| Config::from_toml(&format!("[[piv.passes]]\n{lines}\n"));
+    let mut config = read("window = [64, 16]\nstep = [32, 8]").unwrap();
+    assert_eq!(config.piv.passes, [Pass::new((64, 16), (32, 8))]);
+    assert_eq!(read("window = [64, 16]\nstep = 8").unwrap().piv.passes, [Pass::new((64, 16), 8)]);
+    config.piv.passes.push(Pass::new(32, 16));
+    let text = config.to_toml();
+    assert_eq!(Config::from_toml(&text).unwrap(), config);
+    assert!(text.contains("window = 32\nstep = 16"), "{text}");
+    for wrong in ["window = [64]\nstep = 8", "window = \"64\"\nstep = 8", "window = -8\nstep = 8"] {
+        assert!(read(wrong).is_err(), "{wrong}");
+    }
 }
 
 #[test]

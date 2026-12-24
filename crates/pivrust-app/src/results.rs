@@ -12,7 +12,7 @@ use pivrust::derive::{compute, Derivative, Quantity};
 use pivrust::export::{write_plot, Export};
 use pivrust::render::{self, ColorScale};
 use pivrust::sample::value_at;
-use pivrust::{Image, Status, VectorField};
+use pivrust::{Image, Reason, Status, VectorField};
 
 use crate::session::Session;
 use crate::settings::{choose, named, row, section};
@@ -70,12 +70,13 @@ impl Shown {
     }
 
     pub fn describe(&self, k: usize) -> String {
+        let why = |state: &str| self.field.reason[k].map_or(state.to_string(), |reason| format!("{state}: {reason}"));
         let status = match self.field.status[k] {
             Status::Masked => return "masked".into(),
-            Status::Rejected => return "rejected".into(),
-            Status::Replaced => "replaced",
-            Status::SecondPeak => "second peak",
-            _ => "measured",
+            Status::Rejected => return why("rejected"),
+            Status::Replaced => why("replaced"),
+            Status::SecondPeak => "second peak".into(),
+            _ => "measured".into(),
         };
         let mut text =
             format!("u {}  v {} {}", number(self.field.u[k]), number(self.field.v[k]), self.field.units.velocity);
@@ -84,7 +85,7 @@ impl Shown {
                 text += &format!("  ±{}", number(u.hypot(*v) as f64));
             }
         }
-        text + "  " + status
+        text + "  " + &status
     }
 }
 
@@ -316,6 +317,13 @@ impl Results {
                 "Filled in from their neighbours; orange arrows",
             );
             line("Rejected", share(count(&|s| s == Status::Rejected)), "Failed a check and left empty; orange crosses");
+            for reason in Reason::ALL {
+                let failed = |k: &usize| !field.status[*k].is_measured() && field.reason[*k] == Some(reason);
+                let n = (0..field.len()).filter(failed).count();
+                if n > 0 {
+                    line(&format!("  {reason}"), share(n), "Why vectors were rejected or replaced");
+                }
+            }
             let velocity = format!("Mean and standard deviation over the field, in {}", field.units.velocity);
             line("Mean u", summary(&field.u), &velocity);
             line("Mean v", summary(&field.v), &velocity);

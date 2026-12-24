@@ -14,7 +14,7 @@ use pivrust::io::{write_image, Depth};
 use pivrust::statistics::{Averages, Statistics};
 use pivrust::suggest::{suggest, Suggestion};
 use pivrust::synthetic::{flow, Scene};
-use pivrust::{validate, Error, Image, Result, Status, VectorField};
+use pivrust::{validate, Error, Image, Reason, Result, Status, VectorField};
 
 /// A message for the user.
 #[derive(Clone, Debug, PartialEq)]
@@ -323,7 +323,7 @@ impl Session {
             let found = suggest(&a, &b)?;
             let text = format!(
                 "{:.0} particles in each last window, up to {:.1} px of displacement.",
-                found.density * found.settings.passes.last().map_or(0.0, |p| (p.window * p.window) as f64),
+                found.density * found.settings.passes.last().map_or(0.0, |p| p.window.area() as f64),
                 found.largest_displacement
             );
             send(Event::Suggested(Box::new(found)));
@@ -403,7 +403,7 @@ impl Session {
         if field.status.get(k).is_none_or(|s| *s == Status::Masked) {
             return;
         }
-        (field.u[k], field.v[k], field.status[k]) = (f64::NAN, f64::NAN, Status::Rejected);
+        field.reject(k, Reason::ByHand);
         if fill {
             // nothing left to fill from leaves the gap open
             let _ = validate::fill_gaps(field);
@@ -619,7 +619,8 @@ pub mod tests {
         s.analyze_pair();
         settle(&mut s);
         s.reject(3);
-        assert_eq!(s.field().unwrap().status[3], Status::Rejected);
+        let field = s.field().unwrap();
+        assert_eq!((field.status[3], field.reason[3]), (Status::Rejected, Some(Reason::ByHand)));
         s.config.repair.fill_gaps = true;
         s.reject(4);
         let field = s.field().unwrap();

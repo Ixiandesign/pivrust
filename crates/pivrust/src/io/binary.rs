@@ -8,7 +8,10 @@ pub(super) fn vtk(field: &VectorField, table: &Table) -> Vec<u8> {
     let (columns, rows) = (field.columns(), field.rows());
     let up = field.spacing().1 >= 0.0;
     let order: Vec<usize> = (0..rows).map(|r| if up { r } else { rows - 1 - r }).collect();
-    let mut out = b"# vtk DataFile Version 3.0\npivrust vector field; status 0 valid 1 second peak 2 replaced 3 rejected 4 masked\nBINARY\nDATASET RECTILINEAR_GRID\n".to_vec();
+    // the second line may hold 255 characters and no line break
+    let codes = format!("status 0 valid, 1 second peak, 2 replaced, 3 rejected, 4 masked; reason {}", super::reasons());
+    let start = format!("# vtk DataFile Version 3.0\npivrust; {codes}\nBINARY\nDATASET RECTILINEAR_GRID\n");
+    let mut out = start.into_bytes();
     out.extend(format!("DIMENSIONS {columns} {rows} 1\n").bytes());
     let doubles = |out: &mut Vec<u8>, values: &mut dyn Iterator<Item = f64>| {
         values.for_each(|v| out.extend(v.to_be_bytes()));
@@ -159,6 +162,7 @@ pub(super) fn netcdf(field: &VectorField, table: &Table) -> Vec<u8> {
             ("title", "PIV vector field"),
             ("source", "pivrust"),
             ("status_codes", "0 valid, 1 second peak, 2 replaced, 3 rejected, 4 masked"),
+            ("reason_codes", &super::reasons()),
         ],
     );
     let mut variables: Vec<(&str, &str, Vec<usize>, &[f64])> =

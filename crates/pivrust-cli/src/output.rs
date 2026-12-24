@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use pivrust::{Error, Status, VectorField};
+use pivrust::{Error, Reason, Status, VectorField};
 use serde_json::{json, Value};
 
 /// The result of a command, as text for people and as JSON for programs.
@@ -115,6 +115,13 @@ pub fn summary(field: &VectorField) -> Value {
         field.uncertainty_u.iter().zip(&field.uncertainty_v).map(|(u, v)| f64::from(u.hypot(*v))).collect();
     uncertainty.retain(|v| v.is_finite());
     uncertainty.sort_by(f64::total_cmp);
+    let mut reasons = serde_json::Map::new();
+    for reason in Reason::ALL {
+        let n = field.reason.iter().filter(|r| **r == Some(reason)).count();
+        if n > 0 {
+            reasons.insert(reason.name().into(), json!(n));
+        }
+    }
     json!({
         "vectors": field.len(),
         "measured": field.valid_share(),
@@ -122,6 +129,7 @@ pub fn summary(field: &VectorField) -> Value {
         "replaced": count(Status::Replaced),
         "rejected": count(Status::Rejected),
         "masked": count(Status::Masked),
+        "reasons": reasons,
         "mean_u": value(mean(field.u.iter().copied())),
         "mean_v": value(mean(field.v.iter().copied())),
         "largest_speed": value(field.magnitude().into_iter().filter(|s| s.is_finite()).fold(f64::NAN, f64::max)),
@@ -139,12 +147,33 @@ pub fn summary_line(summary: &Value) -> String {
             line += &format!(", {} {key}", count(key));
         }
     }
+    let reasons = summary["reasons"].as_object().into_iter().flatten();
+    let reasons: Vec<String> = reasons.map(|(name, n)| format!("{n} {}", name.replace('_', " "))).collect();
+    if !reasons.is_empty() {
+        line += &format!("; failed: {}", reasons.join(", "));
+    }
     line
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_summary_counts_why_vectors_failed() {
+        let axis = |n: usize| (0..n).map(|k| k as f64).collect::<Vec<f64>>();
+        let mut field = VectorField::from_fn(axis(5), axis(4), |_, _| (1.0, 0.0));
+        field.reject(3, Reason::NoPeak);
+        field.reject(4, Reason::Neighbours);
+        // the second peak was right here
+        (field.status[7], field.reason[7]) = (Status::SecondPeak, Some(Reason::Neighbours));
+        let found = summary(&field);
+        assert_eq!(found["reasons"], json!({ "no_peak": 1, "neighbours": 2 }));
+        let line = summary_line(&found);
+        assert!(line.contains("2 rejected") && line.ends_with("failed: 1 no peak, 2 neighbours"), "{line}");
+        field.reason.fill(None);
+        assert!(!summary_line(&summary(&field)).contains("failed"));
+    }
 
     #[test]
     fn numbers_are_short_in_text() {

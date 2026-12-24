@@ -8,10 +8,10 @@ The library, the command line and the app share one version number and follow
 First release: a library, a command line and an app for two-dimensional PIV.
 
 - Multi-pass and ensemble correlation with symmetric window deformation; circular, padded, repeated and robust phase
-  correlation
+  correlation; windows of any width and height
 - Wavelet optical flow
 - Image preparation, masks, regions, views from an angle made flat
-- Checks for wrong vectors, gap filling and smoothing
+- Checks for wrong vectors that say which one failed, gap filling and smoothing
 - Uncertainty of each vector from the correlation statistics
 - Vorticity, strain, swirl, mean flow, Reynolds stresses, profiles, circulation, streamlines
 - CSV, NumPy, MATLAB, VTK, NetCDF, Tecplot, JSON, SVG and PNG files

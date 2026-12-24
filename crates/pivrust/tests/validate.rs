@@ -1,5 +1,5 @@
 use pivrust::validate::{fill_gaps, smooth, Checks, Limits};
-use pivrust::{Status, VectorField};
+use pivrust::{Reason, Status, VectorField};
 
 fn axis(n: usize) -> Vec<f64> {
     (0..n).map(|k| 8.0 * k as f64).collect()
@@ -19,7 +19,7 @@ fn off() -> Checks {
 
 #[test]
 fn a_smooth_field_passes_the_median_test() {
-    assert!(Checks::default().flag(&field()).iter().all(|f| !f));
+    assert!(Checks::default().flag(&field()).iter().all(Option::is_none));
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn the_median_test_finds_planted_outliers_and_nothing_else() {
     let flagged: Vec<usize> = (0..f.len())
         .filter({
             let flags = Checks::default().flag(&f);
-            move |&k| flags[k]
+            move |&k| flags[k] == Some(Reason::Neighbours)
         })
         .collect();
     let mut expected = planted.to_vec();
@@ -50,13 +50,16 @@ fn each_check_uses_its_own_quantity() {
     f.correlation[3] = 0.1;
     f.peak_ratio[4] = 1.05;
     f.u[5] = 9.0;
-    let only = |checks: Checks| -> Vec<usize> {
-        checks.flag(&f).iter().enumerate().filter(|(_, x)| **x).map(|(k, _)| k).collect()
+    let only = |checks: Checks| -> Vec<(usize, Reason)> {
+        checks.flag(&f).iter().enumerate().filter_map(|(k, x)| x.map(|reason| (k, reason))).collect()
     };
-    assert_eq!(only(Checks { min_correlation: Some(0.3), ..off() }), [3]);
-    assert_eq!(only(Checks { min_peak_ratio: Some(1.2), ..off() }), [4]);
-    assert_eq!(only(Checks { limits: Some(Limits { u: [-8.0, 8.0], v: [-8.0, 8.0] }), ..off() }), [5]);
-    assert_eq!(only(Checks { deviation: Some(4.0), ..off() }), [5]);
+    assert_eq!(only(Checks { min_correlation: Some(0.3), ..off() }), [(3, Reason::Correlation)]);
+    assert_eq!(only(Checks { min_peak_ratio: Some(1.2), ..off() }), [(4, Reason::PeakRatio)]);
+    let limits = Some(Limits { u: [-8.0, 8.0], v: [-8.0, 8.0] });
+    assert_eq!(only(Checks { limits, ..off() }), [(5, Reason::Limits)]);
+    assert_eq!(only(Checks { deviation: Some(4.0), ..off() }), [(5, Reason::Deviation)]);
+    // a vector that fails two checks gives the first
+    assert_eq!(only(Checks { limits, deviation: Some(4.0), ..off() }), [(5, Reason::Limits)]);
     assert!(only(off()).is_empty());
 }
 
@@ -67,7 +70,7 @@ fn missing_vectors_are_not_flagged_and_do_not_disturb_their_neighbours() {
         let k = f.index(column, 4);
         (f.u[k], f.v[k], f.status[k]) = (f64::NAN, f64::NAN, Status::Masked);
     }
-    assert!(Checks::default().flag(&f).iter().all(|x| !x));
+    assert!(Checks::default().flag(&f).iter().all(Option::is_none));
 }
 
 #[test]
@@ -77,8 +80,12 @@ fn applying_the_checks_empties_the_vectors_and_says_so() {
     f.u[k] = 30.0;
     assert_eq!(Checks::default().apply(&mut f), 1);
     assert!(f.u[k].is_nan() && f.v[k].is_nan());
-    assert_eq!(f.status[k], Status::Rejected);
+    assert_eq!((f.status[k], f.reason[k]), (Status::Rejected, Some(Reason::Neighbours)));
+    assert_eq!(f.reason.iter().flatten().count(), 1);
     assert!(f.valid_share() < 1.0);
+    // filling the gap keeps what was wrong
+    fill_gaps(&mut f).unwrap();
+    assert_eq!((f.status[k], f.reason[k]), (Status::Replaced, Some(Reason::Neighbours)));
 }
 
 #[test]

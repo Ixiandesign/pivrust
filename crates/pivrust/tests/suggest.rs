@@ -20,7 +20,7 @@ fn it_describes_the_images() {
 
 #[test]
 fn its_settings_work_and_adapt_to_the_seeding() {
-    let last = |s: &piv::Settings| s.passes.last().unwrap().window;
+    let last = |s: &piv::Settings| s.passes.last().unwrap().window.width;
     let (a, b) = pair(0.04, 2.5, 5.0);
     let dense = suggest(&a, &b).unwrap().settings;
     let (c, d) = pair(0.004, 2.5, 5.0);
@@ -34,7 +34,7 @@ fn its_settings_work_and_adapt_to_the_seeding() {
 fn the_first_window_is_large_enough_for_the_displacement() {
     let (a, b) = pair(0.02, 2.5, 22.0);
     let s = suggest(&a, &b).unwrap();
-    assert!(s.settings.passes[0].window >= 4 * 22, "{:?}", s.settings.passes);
+    assert!(s.settings.passes[0].window.width >= 4 * 22, "{:?}", s.settings.passes);
 }
 
 #[test]

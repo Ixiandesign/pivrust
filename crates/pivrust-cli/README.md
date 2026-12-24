@@ -101,12 +101,13 @@ A table starts with its units and holds one vector per line:
 
 ```text
 # pivrust vector field; length=px; velocity=px/pair
-x,y,u,v,status,correlation,peak_ratio,uncertainty_u,uncertainty_v
-15.5,15.5,0.482857299468464,-0.4934060861691543,valid,0.9654219,6.185955,0.01744923,0.01690353
+x,y,u,v,status,reason,correlation,peak_ratio,uncertainty_u,uncertainty_v
+15.5,15.5,0.482857299468464,-0.4934060861691543,valid,,0.9654219,6.185955,0.01744923,0.01690353
 ```
 
-`status` is `valid`, `second_peak`, `replaced`, `rejected` or `masked`. Only the first two are measurements. The
-uncertainty is one standard deviation, estimated from the correlation, and does not contain bias. In images `y` points
+`status` is `valid`, `second_peak`, `replaced`, `rejected` or `masked`. Only the first two are measurements. `reason` says
+which check the vector of the highest peak failed: `no_peak`, `limits`, `correlation`, `peak_ratio`, `deviation`,
+`neighbours` (the median test) or `by_hand`; it is empty where nothing failed. The uncertainty is one standard deviation, estimated from the correlation, and does not contain bias. In images `y` points
 down, and so does `v`; `--y-up` turns both around.
 
 Existing results are never replaced unless `--force` is given.

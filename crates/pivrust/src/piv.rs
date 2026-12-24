@@ -16,22 +16,25 @@ use crate::interpolate::{Sampler, Surface};
 use crate::numerics::gaps::spread;
 use crate::uncertainty::Statistics;
 use crate::validate::Checks;
-use crate::{Error, Image, Mask, Result, Roi, Status, VectorField};
+use crate::{Error, Image, Mask, Reason, Result, Roi, Size, Status, VectorField};
 
 /// One pass over the image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(deny_unknown_fields))]
 pub struct Pass {
-    /// Side of the interrogation windows in px, an even number.
-    pub window: usize,
+    /// Size of the interrogation windows in px, even numbers.
+    pub window: Size,
     /// Distance between windows in px. Half the window is a 50 % overlap.
-    pub step: usize,
+    pub step: Size,
 }
 
 impl Pass {
     /// Windows of `window` px every `step` px.
-    pub fn new(window: usize, step: usize) -> Self {
-        Self { window, step }
+    ///
+    /// Where the flow changes much faster along one direction than along the other, as at a wall, long flat windows
+    /// resolve it and still hold enough particles: `Pass::new((64, 16), (32, 8))` has windows 64 px wide and 16 px high.
+    pub fn new(window: impl Into<Size>, step: impl Into<Size>) -> Self {
+        Self { window: window.into(), step: step.into() }
     }
 }
 
@@ -139,16 +142,18 @@ impl Settings {
             return Err(Error::setting("passes", "at least one pass is needed"));
         }
         for pass in &self.passes {
-            if pass.window < 8 || !pass.window.is_multiple_of(2) {
-                return Err(Error::setting("passes", format!("window {} must be an even number from 8", pass.window)));
+            let Pass { window, step } = *pass;
+            let odd = |side: usize| side < 8 || !side.is_multiple_of(2);
+            if odd(window.width) || odd(window.height) {
+                return Err(Error::setting("passes", format!("window {window} must have even sides from 8")));
             }
-            if pass.step == 0 || pass.step > pass.window {
-                let message = format!("step {} must be between 1 and the window, {}", pass.step, pass.window);
+            let fits = |step: usize, window: usize| (1..=window).contains(&step);
+            if !fits(step.width, window.width) || !fits(step.height, window.height) {
+                let message = format!("step {step} must be between 1 and the window, {window}");
                 return Err(Error::setting("passes", message));
             }
-            if pass.window > roi.width.min(roi.height) {
-                let message =
-                    format!("window {} is larger than the {} x {} region", pass.window, roi.width, roi.height);
+            if window.width > roi.width || window.height > roi.height {
+                let message = format!("window {window} is larger than the {} x {} region", roi.width, roi.height);
                 return Err(Error::setting("passes", message));
             }
         }
@@ -215,21 +220,20 @@ struct Grid {
 
 impl Grid {
     fn new(pass: Pass, roi: Roi, mask: Option<&Mask>, max_masked: f64) -> Self {
-        let starts =
-            |from: usize, length: usize| (from..=from + length - pass.window).step_by(pass.step).collect::<Vec<_>>();
-        let (left, top) = (starts(roi.x, roi.width), starts(roi.y, roi.height));
+        let Pass { window, step } = pass;
+        let left: Vec<usize> = (roi.x..=roi.x + roi.width - window.width).step_by(step.width).collect();
+        let top: Vec<usize> = (roi.y..=roi.y + roi.height - window.height).step_by(step.height).collect();
         let closed = top
             .iter()
             .flat_map(|&y| left.iter().map(move |&x| (x, y)))
             .map(|(x, y)| {
                 mask.is_some_and(|m| {
-                    let rows = y..y + pass.window;
-                    let hidden: usize =
-                        rows.map(|r| m.data()[r * m.width() + x..][..pass.window].iter().filter(|v| **v).count()).sum();
+                    let row = |r: usize| &m.data()[r * m.width() + x..][..window.width];
+                    let hidden: usize = (y..y + window.height).map(|r| row(r).iter().filter(|v| **v).count()).sum();
                     let middle = [(0, 0), (1, 0), (0, 1), (1, 1)];
-                    let half = pass.window / 2 - 1;
-                    (hidden > 0 && hidden as f64 >= max_masked * (pass.window * pass.window) as f64)
-                        || middle.iter().all(|(i, j)| m.is_excluded(x + half + i, y + half + j))
+                    let (cx, cy) = (x + window.width / 2 - 1, y + window.height / 2 - 1);
+                    (hidden > 0 && hidden as f64 >= max_masked * window.area() as f64)
+                        || middle.iter().all(|(i, j)| m.is_excluded(cx + i, cy + j))
                 })
             })
             .collect();
@@ -237,9 +241,11 @@ impl Grid {
     }
 
     fn centres(&self) -> (Vec<f64>, Vec<f64>) {
-        let middle = (self.pass.window - 1) as f64 / 2.0;
-        let at = |starts: &[usize]| starts.iter().map(|&s| s as f64 + middle).collect();
-        (at(&self.left), at(&self.top))
+        let at = |starts: &[usize], side: usize| {
+            let middle = (side - 1) as f64 / 2.0;
+            starts.iter().map(|&s| s as f64 + middle).collect()
+        };
+        (at(&self.left, self.pass.window.width), at(&self.top, self.pass.window.height))
     }
 
     fn len(&self) -> usize {
@@ -265,8 +271,10 @@ impl Predictor {
             }
             let values = damp(&values, columns, pass);
             let origin = (field.x[0], field.y[0]);
-            let (window, step) = (pass.window as f64, pass.step as f64);
-            Surface::new(&values, columns, origin, step, window / 2.0 + step, window)
+            let wide = |s: Size| (s.width as f64, s.height as f64);
+            let (window, step) = (wide(pass.window), wide(pass.step));
+            let beyond = (window.0 / 2.0 + step.0, window.1 / 2.0 + step.1);
+            Surface::new(&values, columns, origin, step, beyond, window)
         };
         Self { u: surface(&field.u), v: surface(&field.v) }
     }
@@ -275,11 +283,11 @@ impl Predictor {
 /// Local least-squares parabola over about one window. Without it, repeated deformation amplifies scatter and waves
 /// shorter than the window, to which the correlation responds weakly or with the wrong sign (Schrijer and Scarano 2008).
 fn damp(values: &[f64], columns: usize, pass: Pass) -> Vec<f64> {
-    let along = |values: &[f64], n: usize, stride: usize, lanes: usize, jump: usize| -> Vec<f64> {
+    let along = |values: &[f64], reach: usize, n: usize, stride: usize, lanes: usize, jump: usize| -> Vec<f64> {
         let mut out = values.to_vec();
         for lane in 0..lanes {
             for k in 0..n {
-                let m = damping_reach(pass).min(k).min(n - 1 - k);
+                let m = reach.min(k).min(n - 1 - k);
                 let at = |i: usize| values[lane * jump + i * stride];
                 let pairs = (1..=m).map(|i| parabola_weight(m, i) * (at(k - i) + at(k + i)));
                 out[lane * jump + k * stride] = parabola_weight(m, 0) * at(k) + pairs.sum::<f64>();
@@ -288,16 +296,18 @@ fn damp(values: &[f64], columns: usize, pass: Pass) -> Vec<f64> {
         out
     };
     let rows = values.len() / columns;
-    along(&along(values, columns, 1, rows, columns), rows, columns, columns, 1)
+    let Pass { window, step } = pass;
+    let across = along(values, damping_reach(window.width, step.width), columns, 1, rows, columns);
+    along(&across, damping_reach(window.height, step.height), rows, columns, columns, 1)
 }
 
-/// Grid points on each side that the damping uses.
-fn damping_reach(pass: Pass) -> usize {
+/// Grid points on each side that the damping uses along one axis.
+fn damping_reach(window: usize, step: usize) -> usize {
     // windows that overlap less than half do not feed each other's scatter
-    if pass.window < 2 * pass.step {
+    if window < 2 * step {
         0
     } else {
-        ((pass.window as f64 / pass.step as f64 / 2.0).round() as usize).max(2)
+        ((window as f64 / step as f64 / 2.0).round() as usize).max(2)
     }
 }
 
@@ -315,14 +325,31 @@ fn parabola_weight(m: usize, i: usize) -> f64 {
 /// that lasts over a whole window. Linear theory: `e' = n + (1 - W) D e` for each wave on the grid, with the response `W`
 /// of the window and `D` of the damping.
 fn growth(pass: Pass, weighting: Weighting, rounds: usize) -> f64 {
+    let across = responses(pass.window.width, pass.step.width, weighting);
+    let down = responses(pass.window.height, pass.step.height, weighting);
+    let (mut before, mut after) = (0.0, 0.0);
+    for (i, a) in down.iter().enumerate() {
+        for (j, b) in across.iter().enumerate() {
+            let kept = (1.0 - a[0] * b[0]) * a[1] * b[1];
+            let gain = (0..rounds).fold(1.0, |gain, _| 1.0 + kept * gain);
+            // the axes themselves count once, all other waves have a mirror image
+            let power = a[2] * b[2] * if i == 0 { 1.0 } else { 2.0 } * if j == 0 { 1.0 } else { 2.0 };
+            before += power;
+            after += power * gain * gain;
+        }
+    }
+    (after / before).sqrt()
+}
+
+/// Response of the window, response of the damping and power of the scatter to waves along one axis, from no wave to the
+/// shortest that the grid can hold.
+fn responses(window: usize, step: usize, weighting: Weighting) -> Vec<[f64; 3]> {
     const N: usize = 32;
-    let (window, step) = (pass.window, pass.step);
     let weight: Vec<f64> =
         (0..window).map(|k| if weighting == Weighting::Gaussian { gaussian(k, window).powi(2) } else { 1.0 }).collect();
     let total: f64 = weight.iter().sum();
-    let reach = damping_reach(pass);
-    // response of the window, response of the damping and power of the scatter, along one axis
-    let along: Vec<[f64; 3]> = (0..N)
+    let reach = damping_reach(window, step);
+    (0..N)
         .map(|k| {
             let wave = std::f64::consts::PI * k as f64 / N as f64;
             let middle = (window - 1) as f64 / 2.0;
@@ -336,19 +363,7 @@ fn growth(pass: Pass, weighting: Weighting, rounds: usize) -> f64 {
             let power = (1..=(window - 1) / step).map(|lag| 2.0 * shared(lag) * (wave * lag as f64).cos()).sum::<f64>();
             [seen / total, parabola_weight(reach, 0) + damped, (shared(0) + power).max(0.0)]
         })
-        .collect();
-    let (mut before, mut after) = (0.0, 0.0);
-    for (i, a) in along.iter().enumerate() {
-        for (j, b) in along.iter().enumerate() {
-            let kept = (1.0 - a[0] * b[0]) * a[1] * b[1];
-            let gain = (0..rounds).fold(1.0, |gain, _| 1.0 + kept * gain);
-            // the axes themselves count once, all other waves have a mirror image
-            let power = a[2] * b[2] * if i == 0 { 1.0 } else { 2.0 } * if j == 0 { 1.0 } else { 2.0 };
-            before += power;
-            after += power * gain * gain;
-        }
-    }
-    (after / before).sqrt()
+        .collect()
 }
 
 /// Displacement at every pixel, or per window as whole pixels.
@@ -436,25 +451,25 @@ struct Bench {
 }
 
 impl Bench {
-    fn new(window: usize, settings: &Settings) -> Self {
+    fn new(window: Size, settings: &Settings) -> Self {
         let mut correlator = Correlator::new(window, settings.correlation, settings.phase_filter);
         if settings.weighting == Weighting::Gaussian {
             correlator = correlator.with_weights(gaussian_weights(window));
         }
-        let pixels = vec![0.0; window * window];
+        let pixels = vec![0.0; window.area()];
         Self { correlator, a: pixels.clone(), b: pixels, plane: Plane::new(window), part: Plane::new(window) }
     }
 
     /// Copy the windows at `(x, y)`, moved apart by the whole displacement `(du, dv)`.
-    fn cut(&mut self, frames: &Frames, mask: Option<&Mask>, window: usize, at: (i64, i64), move_by: (i64, i64)) {
+    fn cut(&mut self, frames: &Frames, mask: Option<&Mask>, window: Size, at: (i64, i64), move_by: (i64, i64)) {
         let (w, h) = (frames.width as i64, frames.height as i64);
         let (back_x, back_y) = (move_by.0.div_euclid(2), move_by.1.div_euclid(2));
-        let size = window as i64;
+        let (wide, tall) = (window.width as i64, window.height as i64);
         let copy = |from: &[f32], x: i64, y: i64, to: &mut [f32]| {
-            for (row, line) in to.chunks_exact_mut(window).enumerate() {
+            for (row, line) in to.chunks_exact_mut(window.width).enumerate() {
                 let r = (y + row as i64).clamp(0, h - 1) * w;
-                if x >= 0 && x + size <= w {
-                    line.copy_from_slice(&from[(r + x) as usize..(r + x + size) as usize]);
+                if x >= 0 && x + wide <= w {
+                    line.copy_from_slice(&from[(r + x) as usize..(r + x + wide) as usize]);
                 } else {
                     line.iter_mut()
                         .enumerate()
@@ -467,21 +482,21 @@ impl Bench {
         // Pixels under the mask or beyond the border carry no particles. Left as they are they would look like a
         // pattern that stands still.
         let inside = |x: i64, y: i64| x >= 0 && y >= 0 && x < w && y < h;
-        let within = |x: i64, y: i64| inside(x, y) && inside(x + size - 1, y + size - 1);
+        let within = |x: i64, y: i64| inside(x, y) && inside(x + wide - 1, y + tall - 1);
         let (ax, ay) = (at.0 - back_x, at.1 - back_y);
         let (bx, by) = (ax + move_by.0, ay + move_by.1);
         if mask.is_none() && frames.beyond.is_none() && within(ax, ay) && within(bx, by) {
             return;
         }
         let hidden = |k: usize| {
-            let (c, r) = ((k % window) as i64, (k / window) as i64);
+            let (c, r) = ((k % window.width) as i64, (k / window.width) as i64);
             if !inside(ax + c, ay + r) || !inside(bx + c, by + r) || !inside(at.0 + c, at.1 + r) {
                 return true;
             }
             let (x, y) = ((at.0 + c) as usize, (at.1 + r) as usize);
             mask.is_some_and(|m| m.is_excluded(x, y)) || frames.beyond.as_ref().is_some_and(|b| b[y * frames.width + x])
         };
-        let list: Vec<usize> = (0..window * window).filter(|&k| hidden(k)).collect();
+        let list: Vec<usize> = (0..window.area()).filter(|&k| hidden(k)).collect();
         if !list.is_empty() {
             blank(&mut self.a, &list);
             blank(&mut self.b, &list);
@@ -626,7 +641,7 @@ fn add_statistics(
             if !grid.closed[at] {
                 let place = (grid.left[at % grid.left.len()] as i64, grid.top[at / grid.left.len()] as i64);
                 bench.cut(frames, mask, window, place, (0, 0));
-                out.add(&bench.a, &bench.b, window, weights.as_deref(), spare);
+                out.add(&bench.a, &bench.b, window.width, weights.as_deref(), spare);
             }
         },
     );
@@ -637,8 +652,9 @@ fn gaussian(k: usize, window: usize) -> f64 {
     (-2.0 * ((k as f64 - (window - 1) as f64 / 2.0) / (window as f64 / 2.0)).powi(2)).exp()
 }
 
-fn gaussian_weights(window: usize) -> Vec<f32> {
-    (0..window * window).map(|k| (gaussian(k / window, window) * gaussian(k % window, window)) as f32).collect()
+fn gaussian_weights(window: Size) -> Vec<f32> {
+    let Size { width, height } = window;
+    (0..window.area()).map(|k| (gaussian(k / width, height) * gaussian(k % width, width)) as f32).collect()
 }
 
 /// Correlate window `at` into `bench.plane`.
@@ -658,8 +674,8 @@ fn correlate(
     bench.cut(frames, mask, window, place, move_by);
     bench.correlator.add(&bench.a, &bench.b, &mut bench.plane);
     if settings.repeated_correlation {
-        let quarter = window as i64 / 4;
-        for (dx, dy) in [(-quarter, -quarter), (quarter, -quarter), (-quarter, quarter), (quarter, quarter)] {
+        let (qx, qy) = (window.width as i64 / 4, window.height as i64 / 4);
+        for (dx, dy) in [(-qx, -qy), (qx, -qy), (-qx, qy), (qx, qy)] {
             bench.part.clear();
             bench.cut(frames, mask, window, (place.0 + dx, place.1 + dy), move_by);
             bench.correlator.add(&bench.a, &bench.b, &mut bench.part);
@@ -675,7 +691,8 @@ fn find(plane: &mut Plane, grid: &Grid, shift: &Shift, settings: &Settings, numb
     if settings.ignore_stationary && (number == 0 || u.hypot(v) > 4.0) {
         plane.suppress(-u, -v, 2.5);
     }
-    let limit = if number == 0 { settings.max_displacement } else { Some((grid.pass.window / 4).max(4)) };
+    let later = grid.pass.window.map(|side| (side / 4).max(4));
+    let limit = if number == 0 { settings.max_displacement.map(Size::from) } else { Some(later) };
     plane.peak(settings.subpixel, limit)
 }
 
@@ -685,11 +702,14 @@ fn assemble(grid: &Grid, shift: &Shift, peaks: &[Option<Peak>]) -> (VectorField,
     let mut field = VectorField::new(x, y, empty.clone(), empty).expect("the grid has windows");
     let mut alternatives = vec![None; grid.len()];
     for (k, peak) in peaks.iter().enumerate() {
-        field.status[k] = if grid.closed[k] { Status::Masked } else { Status::Rejected };
-        if let Some(peak) = peak {
+        if grid.closed[k] {
+            field.status[k] = Status::Masked;
+        } else if let Some(peak) = peak {
             (field.u[k], field.v[k], field.status[k]) = (shift.u[k] + peak.u, shift.v[k] + peak.v, Status::Valid);
             (field.correlation[k], field.peak_ratio[k]) = (peak.height, peak.ratio);
             alternatives[k] = peak.second.map(|(u, v)| (shift.u[k] + u, shift.v[k] + v));
+        } else {
+            field.reject(k, Reason::NoPeak);
         }
     }
     (field, alternatives)
@@ -705,6 +725,9 @@ mod tests {
         assert_eq!(of(16, 0), 1.0);
         assert!(of(16, 1) > 1.05 && of(8, 2) > of(16, 2));
         assert!((of(8, 60) - of(8, 40)).abs() < 0.02 && of(8, 60) < 2.0);
+        // more overlap along one side only lies between
+        let flat = growth(Pass::new(32, (8, 16)), Weighting::Uniform, 2);
+        assert!(flat > of(16, 2) && flat < of(8, 2));
     }
 
     #[test]

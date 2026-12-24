@@ -24,7 +24,7 @@ systematically.
 | Global, deviation, normalised-median, correlation, peak-ratio checks | all | partly | build |
 | Try the second correlation peak | PIVlab, OpenPIV | no | build |
 | Fill gaps, smooth (Garcia 2010) | PIVlab | **yes** | keep |
-| Uncertainty from correlation statistics (Wieneke 2015) | DaVis, PIVlab, PIVTOOLs | no | build |
+| Uncertainty from correlation statistics (Wieneke 2015) | DaVis, PIVlab | no | build |
 | Vorticity, divergence, strain, Q, swirling strength | all | partly | build |
 | Mean, Reynolds stresses, turbulent kinetic energy | PIVlab, PIVTOOLs | partly | build |
 | Profiles, circulation, flow rate, streamlines | PIVlab | partly | build |
@@ -33,7 +33,7 @@ systematically.
 | Synthetic images | PIVlab, JPIV | no | build |
 | Suggested settings | PIVlab | **yes** | keep |
 | Shear-zone and slip-line analysis for metal cutting | none | **yes** | keep as `machining` |
-| Stereo PIV | PIVlab 4 beta, PIVTOOLs, OpenPIV | no | later version |
+| Stereo PIV | PIVlab 4 beta, PIVTOOLs, OpenPIV | no | later version, see [decision 3](0003-pivtools.md) |
 | Tomographic PIV, particle tracking | OpenPIV, Prana | no | out of scope |
 | Camera and laser control | PIVlab | no | out of scope |
 | GPU, neural networks | TorchPIV, OpenPIV | no | out of scope; the CPU engine is fast enough |

@@ -2,7 +2,7 @@ use pivrust::correlate::Correlation;
 use pivrust::piv::{analyze, analyze_ensemble, Interpolation, Pass, Settings, Weighting};
 use pivrust::synthetic::{flow, Scene};
 use pivrust::validate::Checks;
-use pivrust::{Error, Image, Mask, Roi, Status, VectorField};
+use pivrust::{Error, Image, Mask, Reason, Roi, Status, VectorField};
 
 /// Mean and RMS of the error of measured vectors that lie at least `margin` px inside the image.
 fn error(field: &VectorField, truth: impl Fn(f64, f64) -> (f64, f64), size: f64, margin: f64) -> (f64, f64, f64) {
@@ -217,6 +217,9 @@ fn settings_that_make_no_sense_are_refused_by_name() {
     assert_eq!(name(Settings { passes: vec![Pass::new(31, 16)], ..Settings::default() }), "passes");
     assert_eq!(name(Settings { passes: vec![Pass::new(32, 0)], ..Settings::default() }), "passes");
     assert_eq!(name(Settings { passes: vec![Pass::new(128, 64)], ..Settings::default() }), "passes");
+    assert_eq!(name(Settings { passes: vec![Pass::new((32, 128), 16)], ..Settings::default() }), "passes");
+    assert_eq!(name(Settings { passes: vec![Pass::new((32, 64), (16, 0))], ..Settings::default() }), "passes");
+    assert_eq!(name(Settings { passes: vec![Pass::new((32, 16), (16, 24))], ..Settings::default() }), "passes");
     assert_eq!(name(Settings { max_masked: 1.5, ..Settings::default() }), "max_masked");
     let small = Image::from_fn(50, 100, |_, _| 0.0);
     assert!(matches!(analyze(&a, &small, None, &Settings::default()), Err(Error::Size(_))));
@@ -270,4 +273,95 @@ fn the_checks_leave_good_vectors_alone() {
         }
     }
     assert!(good > 800 && lost * 50 < good, "{lost} of {good} good vectors rejected");
+}
+
+/// A layer in which the velocity changes from -2 to 2 px over some 12 px of height, and is the same along x.
+fn layer(_: f64, y: f64) -> (f64, f64) {
+    (2.0 * ((y - 128.0) / 6.0).tanh(), 0.0)
+}
+
+/// RMS over the images `seeds` of the error of `u`, close to the layer and away from it.
+fn errors_at_the_layer(pass: Pass) -> (f64, f64) {
+    let (mut close, mut away) = (Vec::new(), Vec::new());
+    for seed in 0..4 {
+        let (a, b) = Scene { noise: 0.05, background: 0.1, seed, ..scene(256) }.render(layer);
+        let passes = vec![Pass::new(32, 16), pass];
+        let settings = Settings { passes, checks: Checks::none(), ..Settings::default() };
+        let field = analyze(&a, &b, None, &settings).unwrap();
+        for k in 0..field.len() {
+            let y = field.y[k / field.columns()];
+            let error = field.u[k] - layer(0.0, y).0;
+            if (y - 128.0).abs() < 16.0 {
+                close.push(error);
+            } else if (y - 128.0).abs() > 40.0 && y > 16.0 && y < 240.0 {
+                away.push(error);
+            }
+        }
+    }
+    let rms = |e: &[f64]| (e.iter().map(|v| v * v).sum::<f64>() / e.len() as f64).sqrt();
+    (rms(&close), rms(&away))
+}
+
+#[test]
+fn flat_windows_resolve_a_thin_layer_with_less_scatter() {
+    let flat = errors_at_the_layer(Pass::new((64, 16), (32, 8)));
+    let small = errors_at_the_layer(Pass::new(16, 8));
+    let large = errors_at_the_layer(Pass::new(32, 16));
+    // four times the particles of the small window: half the scatter
+    assert!(flat.1 < 0.65 * small.1, "away: flat {} small {}", flat.1, small.1);
+    // and the layer as sharp as with the small window
+    assert!(flat.0 < small.0 && flat.0 < 0.75 * large.0, "layer: flat {} small {} large {}", flat.0, small.0, large.0);
+}
+
+#[test]
+fn every_option_works_with_windows_that_are_not_square() {
+    let truth = flow::uniform(2.3, -1.4);
+    let (a, b) = scene(192).render(truth);
+    let passes = vec![Pass::new((64, 32), (32, 16)), Pass::new((24, 48), (12, 24))];
+    let base = Settings { passes, ..Settings::default() };
+    for settings in [
+        Settings { correlation: Correlation::Linear, ..base.clone() },
+        Settings { repeated_correlation: true, ..base.clone() },
+        Settings { weighting: Weighting::Gaussian, ..base.clone() },
+        Settings { interpolation: Interpolation::None, ..base.clone() },
+        base,
+    ] {
+        let field = analyze(&a, &b, None, &settings).unwrap();
+        assert_eq!((field.x[0], field.x[1], field.y[0], field.y[1]), (11.5, 23.5, 23.5, 47.5));
+        let (du, dv, rms) = error(&field, truth, 192.0, 8.0);
+        assert!(du.abs() < 0.05 && dv.abs() < 0.05 && rms < 0.12, "{settings:?}: {du} {dv} {rms}");
+        let claimed: Vec<f32> = field.uncertainty_u.iter().copied().filter(|u| u.is_finite()).collect();
+        assert!(claimed.len() * 10 > field.len() * 8 && claimed.iter().all(|u| *u < 0.2));
+    }
+}
+
+#[test]
+fn each_missing_vector_says_which_check_failed() {
+    let (a, b) = scene(256).render(flow::uniform(3.0, 1.0));
+    // nothing to see on the left, something else on the right
+    let (_, c) = Scene { seed: 77, ..scene(256) }.render(flow::uniform(0.0, 0.0));
+    let first = Image::from_fn(256, 256, |x, y| if x < 64 { 0.2 } else { a.get(x, y) });
+    let second = Image::from_fn(256, 256, |x, y| {
+        if x < 64 {
+            0.2
+        } else if x < 192 {
+            b.get(x, y)
+        } else {
+            c.get(x, y)
+        }
+    });
+    let checks = Checks { min_correlation: Some(0.35), ..Checks::default() };
+    let field = analyze(&first, &second, None, &Settings { checks, ..Settings::default() }).unwrap();
+    for k in 0..field.len() {
+        let x = field.x[k % field.columns()];
+        let missing = field.status[k] == Status::Rejected;
+        assert_eq!(missing, field.reason[k].is_some() && !field.status[k].is_measured());
+        if x < 40.0 {
+            assert_eq!(field.reason[k], Some(Reason::NoPeak), "at {x}");
+        } else if x > 220.0 && missing {
+            assert!(matches!(field.reason[k], Some(Reason::Correlation | Reason::Neighbours)), "{:?}", field.reason[k]);
+        }
+    }
+    let low = field.reason.iter().filter(|r| **r == Some(Reason::Correlation)).count();
+    assert!(low > 10, "{low}");
 }

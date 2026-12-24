@@ -204,29 +204,33 @@ impl Sampler {
 pub(crate) struct Surface {
     columns: usize,
     rows: usize,
-    /// Extra points on each side.
-    extra: usize,
+    /// Extra points on each side, along x and y.
+    extra: (usize, usize),
     origin: (f64, f64),
-    step: f64,
+    /// Distance between columns and between rows.
+    step: (f64, f64),
     coefficients: Vec<f32>,
 }
 
 impl Surface {
     /// `values` on `columns` x `rows` points `step` px apart, starting at `origin`; usable up to `beyond` px outside.
-    /// The slope outside is taken over a length of `baseline` px, so that scatter is not magnified.
+    /// The slope outside is taken over a length of `baseline` px, so that scatter is not magnified. Lengths are given
+    /// along x and y.
     pub(crate) fn new(
         values: &[f64],
         columns: usize,
         origin: (f64, f64),
-        step: f64,
-        beyond: f64,
-        baseline: f64,
+        step: (f64, f64),
+        beyond: (f64, f64),
+        baseline: (f64, f64),
     ) -> Self {
         let rows = values.len() / columns;
-        let extra = (beyond / step).ceil() as usize + 5; // five points let the effect of the mirrored end die out
-        let (wide, tall) = (columns + 2 * extra, rows + 2 * extra);
-        let extend = |line: &dyn Fn(usize) -> f64, n: usize, k: usize| -> f64 {
-            let base = ((baseline / step).ceil() as usize).clamp(1, n.max(2) - 1).min(n - 1);
+        // five points let the effect of the mirrored end die out
+        let points = |beyond: f64, step: f64| (beyond / step).ceil() as usize + 5;
+        let extra = (points(beyond.0, step.0), points(beyond.1, step.1));
+        let (wide, tall) = (columns + 2 * extra.0, rows + 2 * extra.1);
+        let extend = |line: &dyn Fn(usize) -> f64, n: usize, k: usize, extra: usize, baseline: f64| -> f64 {
+            let base = (baseline.ceil() as usize).clamp(1, n.max(2) - 1).min(n - 1);
             let slope = |a: usize, b: usize| if base == 0 { 0.0 } else { (line(a) - line(b)) / base as f64 };
             if k < extra {
                 line(0) + (extra - k) as f64 * slope(0, base)
@@ -239,13 +243,15 @@ impl Surface {
         let mut across = vec![0.0f64; wide * rows];
         for row in 0..rows {
             for k in 0..wide {
-                across[row * wide + k] = extend(&|i| values[row * columns + i], columns, k);
+                across[row * wide + k] =
+                    extend(&|i| values[row * columns + i], columns, k, extra.0, baseline.0 / step.0);
             }
         }
         let mut coefficients = vec![0.0f32; wide * tall];
         for k in 0..tall {
             for column in 0..wide {
-                coefficients[k * wide + column] = extend(&|i| across[i * wide + column], rows, k) as f32;
+                let line = |i: usize| across[i * wide + column];
+                coefficients[k * wide + column] = extend(&line, rows, k, extra.1, baseline.1 / step.1) as f32;
             }
         }
         coefficients.chunks_mut(wide).for_each(|row| prefilter(row, wide, 1, 1));
@@ -253,19 +259,22 @@ impl Surface {
         Self { columns: wide, rows: tall, extra, origin, step, coefficients }
     }
 
-    fn weights(&self, at: f64, origin: f64, n: usize) -> (usize, [f32; 4]) {
-        let place = ((at - origin) / self.step + self.extra as f64).clamp(1.0, n as f64 - 2.000_001);
+    /// First of the four points around position `place`, counted in grid points, of `n`, and their weights.
+    fn weights(place: f64, n: usize) -> (usize, [f32; 4]) {
+        let place = place.clamp(1.0, n as f64 - 2.000_001);
         let first = place.floor() as usize - 1;
         (first, std::array::from_fn(|k| bspline(place - (first + k) as f64) as f32))
     }
 
     /// Values at every combination of the given positions, row by row.
     pub(crate) fn grid(&self, xs: &[f64], ys: &[f64]) -> Vec<f32> {
-        let columns: Vec<(usize, [f32; 4])> =
-            xs.iter().map(|&x| self.weights(x, self.origin.0, self.columns)).collect();
+        let place = |at: f64, origin: f64, step: f64, extra: usize| (at - origin) / step + extra as f64;
+        let across = |x: f64| place(x, self.origin.0, self.step.0, self.extra.0);
+        let down = |y: f64| place(y, self.origin.1, self.step.1, self.extra.1);
+        let columns: Vec<(usize, [f32; 4])> = xs.iter().map(|&x| Self::weights(across(x), self.columns)).collect();
         let mut out = vec![0.0; xs.len() * ys.len()];
         out.par_chunks_mut(xs.len()).zip(ys).for_each(|(row, &y)| {
-            let (first, w) = self.weights(y, self.origin.1, self.rows);
+            let (first, w) = Self::weights(down(y), self.rows);
             let line: Vec<f32> = (0..self.columns)
                 .map(|c| (0..4).map(|k| w[k] * self.coefficients[(first + k) * self.columns + c]).sum())
                 .collect();
@@ -315,7 +324,7 @@ mod tests {
         let slope = |x: f64, y: f64| 0.3 * x - 0.1 * y + 2.0;
         let values: Vec<f64> =
             (0..5).flat_map(|r| (0..7).map(move |c| slope(15.5 + 16.0 * c as f64, 15.5 + 16.0 * r as f64))).collect();
-        let surface = Surface::new(&values, 7, (15.5, 15.5), 16.0, 40.0, 32.0);
+        let surface = Surface::new(&values, 7, (15.5, 15.5), (16.0, 16.0), (40.0, 40.0), (32.0, 32.0));
         let (xs, ys) = ([-10.0, 0.0, 15.5, 40.0, 111.5, 140.0], [-5.0, 31.5, 79.5, 100.0]);
         for (k, value) in surface.grid(&xs, &ys).iter().enumerate() {
             assert!((f64::from(*value) - slope(xs[k % 6], ys[k / 6])).abs() < 1e-3, "{k}: {value}");
@@ -323,8 +332,21 @@ mod tests {
     }
 
     #[test]
+    fn rows_and_columns_may_lie_at_different_distances() {
+        let slope = |x: f64, y: f64| 0.3 * x - 0.1 * y + 2.0;
+        let values: Vec<f64> =
+            (0..9).flat_map(|r| (0..4).map(move |c| slope(31.5 + 32.0 * c as f64, 7.5 + 8.0 * r as f64))).collect();
+        let surface = Surface::new(&values, 4, (31.5, 7.5), (32.0, 8.0), (64.0, 16.0), (64.0, 16.0));
+        let (xs, ys) = ([-10.0, 50.0, 150.0], [-5.0, 31.5, 79.5]);
+        for (k, value) in surface.grid(&xs, &ys).iter().enumerate() {
+            // the mirrored end is felt in proportion to the step, here twice that of the test above
+            assert!((f64::from(*value) - slope(xs[k % 3], ys[k / 3])).abs() < 2e-3, "{k}: {value}");
+        }
+    }
+
+    #[test]
     fn a_grid_of_one_point_is_constant() {
-        let surface = Surface::new(&[2.5], 1, (31.5, 31.5), 32.0, 32.0, 64.0);
+        let surface = Surface::new(&[2.5], 1, (31.5, 31.5), (32.0, 32.0), (32.0, 32.0), (64.0, 64.0));
         assert!(surface.grid(&[0.0, 31.5, 63.0], &[0.0, 63.0]).iter().all(|v| (v - 2.5).abs() < 1e-5));
     }
 }

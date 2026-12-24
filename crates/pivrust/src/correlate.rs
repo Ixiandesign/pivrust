@@ -7,6 +7,8 @@ use std::sync::Arc;
 use rustfft::num_complex::Complex32;
 use rustfft::{Fft, FftPlanner};
 
+use crate::Size;
+
 /// How windows are correlated.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(rename_all = "snake_case"))]
@@ -65,19 +67,21 @@ pub struct Peak {
     pub second: Option<(f64, f64)>,
 }
 
-/// Correlation of a pair of windows, or the sum over many pairs, for displacements from `-size/2` to `size/2 - 1`.
+/// Correlation of a pair of windows, or the sum over many pairs, for displacements from minus half the window to one
+/// pixel less than half of it.
 #[derive(Clone, Debug)]
 pub struct Plane {
-    size: usize,
-    /// Displacement `(dx, dy)` is at row `dy + size/2`, column `dx + size/2`.
+    size: Size,
+    /// Displacement `(dx, dy)` is at row `dy + height/2`, column `dx + width/2`.
     data: Vec<f32>,
     energy: f64,
 }
 
 impl Plane {
     /// An empty plane for windows of `size` px.
-    pub fn new(size: usize) -> Self {
-        Self { size, data: vec![0.0; size * size], energy: 0.0 }
+    pub fn new(size: impl Into<Size>) -> Self {
+        let size = size.into();
+        Self { size, data: vec![0.0; size.area()], energy: 0.0 }
     }
 
     /// Forget everything added so far.
@@ -89,10 +93,11 @@ impl Plane {
     /// Correlation coefficient at the whole-pixel displacement `(dx, dy)`.
     ///
     /// # Panics
-    /// If the displacement is not between `-size/2` and `size/2 - 1`.
+    /// If the displacement lies outside the plane.
     pub fn at(&self, dx: i32, dy: i32) -> f32 {
-        let half = (self.size / 2) as i32;
-        let value = self.data[(dy + half) as usize * self.size + (dx + half) as usize];
+        let (column, row) = (dx + (self.size.width / 2) as i32, dy + (self.size.height / 2) as i32);
+        assert!(column >= 0 && column < self.size.width as i32, "displacement {dx} px is outside the plane");
+        let value = self.data[row as usize * self.size.width + column as usize];
         if self.energy > 0.0 {
             (f64::from(value) / self.energy) as f32
         } else {
@@ -126,29 +131,33 @@ impl Plane {
 
     /// Flatten everything within `radius` px of displacement `(dx, dy)`, to hide the peak of a stationary background.
     pub fn suppress(&mut self, dx: f64, dy: f64, radius: f64) {
-        let half = (self.size / 2) as f64;
-        for row in 0..self.size {
-            for column in 0..self.size {
-                if (column as f64 - half - dx).hypot(row as f64 - half - dy) <= radius {
-                    self.data[row * self.size + column] = 0.0;
+        let Size { width, height } = self.size;
+        let (middle_x, middle_y) = ((width / 2) as f64, (height / 2) as f64);
+        for row in 0..height {
+            for column in 0..width {
+                if (column as f64 - middle_x - dx).hypot(row as f64 - middle_y - dy) <= radius {
+                    self.data[row * width + column] = 0.0;
                 }
             }
         }
     }
 
-    /// The highest peak, no further than `limit` px along either axis. `None` if the windows had no contrast.
-    pub fn peak(&self, fit: SubPixel, limit: Option<usize>) -> Option<Peak> {
+    /// The highest peak, no further than `limit` px along x and y. `None` if the windows had no contrast.
+    pub fn peak(&self, fit: SubPixel, limit: Option<Size>) -> Option<Peak> {
         if self.energy <= 0.0 {
             return None;
         }
-        let n = self.size;
-        let half = n / 2;
+        let Size { width: n, height: tall } = self.size;
         // the outermost points have no neighbours to fit through
-        let reach = limit.unwrap_or(half).min(half - 1);
-        let rows = (half - reach).max(1)..=(half + reach).min(n - 2);
+        let around_middle = |side: usize, limit: Option<usize>| {
+            let half = side / 2;
+            let reach = limit.unwrap_or(half).min(half - 1);
+            (half - reach).max(1)..=(half + reach).min(side - 2)
+        };
+        let (rows, columns) = (around_middle(tall, limit.map(|l| l.height)), around_middle(n, limit.map(|l| l.width)));
         let mut best = (0, f32::NEG_INFINITY);
         for row in rows.clone() {
-            for column in rows.clone() {
+            for column in columns.clone() {
                 let value = self.data[row * n + column];
                 if value > best.1 {
                     best = (row * n + column, value);
@@ -162,7 +171,7 @@ impl Plane {
         let (row, column) = (top / n, top % n);
         let mut next = (0, 0.0f32);
         for r in rows.clone() {
-            for c in rows.clone() {
+            for c in columns.clone() {
                 let value = self.data[r * n + c];
                 if value > next.1 && (r.abs_diff(row) > 2 || c.abs_diff(column) > 2) && self.is_summit(r, c) {
                     next = (r * n + c, value);
@@ -173,7 +182,7 @@ impl Plane {
             let (r, c) = (k / n, k % n);
             let around = std::array::from_fn(|i| self.data[(r + i / 3 - 1) * n + c + i % 3 - 1]);
             let (fx, fy) = subpixel_peak(&around, fit);
-            (c as f64 - half as f64 + fx, r as f64 - half as f64 + fy)
+            (c as f64 - (n / 2) as f64 + fx, r as f64 - (tall / 2) as f64 + fy)
         };
         let (u, v) = place(top);
         Some(Peak {
@@ -186,8 +195,9 @@ impl Plane {
     }
 
     fn is_summit(&self, row: usize, column: usize) -> bool {
-        let value = self.data[row * self.size + column];
-        (row - 1..=row + 1).all(|r| (column - 1..=column + 1).all(|c| self.data[r * self.size + c] <= value))
+        let width = self.size.width;
+        let value = self.data[row * width + column];
+        (row - 1..=row + 1).all(|r| (column - 1..=column + 1).all(|c| self.data[r * width + c] <= value))
     }
 }
 
@@ -241,11 +251,11 @@ pub fn subpixel_peak(z: &[f32; 9], fit: SubPixel) -> (f64, f64) {
 
 /// Correlates windows of one size. Keeps its buffers, so make one per thread and reuse it.
 pub struct Correlator {
-    size: usize,
-    /// Side of the transform: `size`, or twice that with zero padding.
-    side: usize,
-    forward: Arc<dyn Fft<f32>>,
-    inverse: Arc<dyn Fft<f32>>,
+    size: Size,
+    /// Size of the transform: `size`, or twice that with zero padding.
+    full: Size,
+    along_x: [Arc<dyn Fft<f32>>; 2],
+    along_y: [Arc<dyn Fft<f32>>; 2],
     buffer: Vec<Complex32>,
     turned: Vec<Complex32>,
     scratch: Vec<Complex32>,
@@ -255,26 +265,30 @@ pub struct Correlator {
 }
 
 impl Correlator {
-    /// For windows of `size x size` px.
+    /// For windows of `size` px.
     ///
     /// # Panics
-    /// If `size` is odd or below 4.
-    pub fn new(size: usize, kind: Correlation, filter: PhaseFilter) -> Self {
-        assert!(size >= 4 && size.is_multiple_of(2), "window size must be even and at least 4");
-        let side = if kind == Correlation::Linear { 2 * size } else { size };
+    /// If a side is odd or below 4.
+    pub fn new(size: impl Into<Size>, kind: Correlation, filter: PhaseFilter) -> Self {
+        let size = size.into();
+        let fits = |side: usize| side >= 4 && side.is_multiple_of(2);
+        assert!(fits(size.width) && fits(size.height), "window sizes must be even and at least 4");
+        let full = if kind == Correlation::Linear { size.map(|side| 2 * side) } else { size };
         let mut planner = FftPlanner::new();
-        let (forward, inverse) = (planner.plan_fft_forward(side), planner.plan_fft_inverse(side));
-        let scratch = forward.get_inplace_scratch_len().max(inverse.get_inplace_scratch_len());
+        let mut plan = |side: usize| [planner.plan_fft_forward(side), planner.plan_fft_inverse(side)];
+        let (along_x, along_y) = (plan(full.width), plan(full.height));
+        let scratch = along_x.iter().chain(&along_y).map(|f| f.get_inplace_scratch_len()).max().unwrap_or(0);
         let spectrum = match filter {
             PhaseFilter::Off => None,
             PhaseFilter::Robust { diameter } => {
-                let wave = |k: usize| {
+                let wave = |k: usize, side: usize| {
                     let k = if k > side / 2 { k as f64 - side as f64 } else { k as f64 };
                     2.0 * std::f64::consts::PI * k / side as f64
                 };
-                let mut weights: Vec<f32> = (0..side * side)
+                let mut weights: Vec<f32> = (0..full.area())
                     .map(|k| {
-                        let square = wave(k / side).powi(2) + wave(k % side).powi(2);
+                        let (x, y) = (wave(k / full.height, full.width), wave(k % full.height, full.height));
+                        let square = x.powi(2) + y.powi(2);
                         (-diameter * diameter * square / 16.0).exp() as f32
                     })
                     .collect();
@@ -287,20 +301,20 @@ impl Correlator {
         let zero = Complex32::new(0.0, 0.0);
         Self {
             size,
-            side,
-            forward,
-            inverse,
-            buffer: vec![zero; side * side],
-            turned: vec![zero; side * side],
+            full,
+            along_x,
+            along_y,
+            buffer: vec![zero; full.area()],
+            turned: vec![zero; full.area()],
             scratch: vec![zero; scratch],
             spectrum,
             weight: None,
         }
     }
 
-    /// Multiply each window by these `size * size` weights after removing its mean.
+    /// Multiply each window by these weights, one per pixel, after removing its mean.
     pub fn with_weights(mut self, weights: Vec<f32>) -> Self {
-        assert_eq!(weights.len(), self.size * self.size, "one weight per pixel");
+        assert_eq!(weights.len(), self.size.area(), "one weight per pixel");
         self.weight = Some(weights);
         self
     }
@@ -309,14 +323,15 @@ impl Correlator {
     ///
     /// Added pairs count in proportion to their contrast, so empty windows do not dilute the sum.
     pub fn add(&mut self, a: &[f32], b: &[f32], plane: &mut Plane) {
-        let (n, side) = (self.size, self.side);
-        assert!(a.len() == n * n && b.len() == n * n && plane.size == n, "windows and plane must be {n} x {n}");
+        let (Size { width: n, height: rows }, Size { width: side, height: tall }) = (self.size, self.full);
+        let pixels = self.size.area();
+        assert!(a.len() == pixels && b.len() == pixels && plane.size == self.size, "windows and plane must fit");
         let mean = |w: &[f32]| w.iter().map(|v| f64::from(*v)).sum::<f64>() / w.len() as f64;
         let (mean_a, mean_b) = (mean(a), mean(b));
         let (ma, mb) = (mean_a as f32, mean_b as f32);
         self.buffer.fill(Complex32::new(0.0, 0.0));
         let (mut energy_a, mut energy_b) = (0.0f64, 0.0f64);
-        for row in 0..n {
+        for row in 0..rows {
             let (ra, rb) = (&a[row * n..(row + 1) * n], &b[row * n..(row + 1) * n]);
             let out = &mut self.buffer[row * side..row * side + n];
             for (z, (p, q)) in out.iter_mut().zip(ra.iter().zip(rb)) {
@@ -333,40 +348,40 @@ impl Correlator {
             energy_a += f64::from(sa);
             energy_b += f64::from(sb);
         }
-        let floor = |mean: f64| 1e-10 * (n * n) as f64 * mean * mean;
+        let floor = |mean: f64| 1e-10 * pixels as f64 * mean * mean;
         if energy_a <= floor(mean_a) || energy_b <= floor(mean_b) {
             return;
         }
         // both windows go through one transform, as the real and the imaginary part
-        self.forward.process_with_scratch(&mut self.buffer, &mut self.scratch);
+        self.along_x[0].process_with_scratch(&mut self.buffer, &mut self.scratch);
         transpose(&self.buffer, &mut self.turned, side);
-        self.forward.process_with_scratch(&mut self.turned, &mut self.scratch);
+        self.along_y[0].process_with_scratch(&mut self.turned, &mut self.scratch);
         self.cross_spectrum();
-        self.inverse.process_with_scratch(&mut self.turned, &mut self.scratch);
-        transpose(&self.turned, &mut self.buffer, side);
-        self.inverse.process_with_scratch(&mut self.buffer, &mut self.scratch);
-        let scale = if self.spectrum.is_some() { 1.0 } else { 1.0 / (side * side) as f32 };
+        self.along_y[1].process_with_scratch(&mut self.turned, &mut self.scratch);
+        transpose(&self.turned, &mut self.buffer, tall);
+        self.along_x[1].process_with_scratch(&mut self.buffer, &mut self.scratch);
+        let scale = if self.spectrum.is_some() { 1.0 } else { 1.0 / self.full.area() as f32 };
         plane.energy += if self.spectrum.is_some() { 1.0 } else { (energy_a * energy_b).sqrt() };
-        let half = n / 2;
         let padded = side > n;
-        let share = |k: usize| if padded { 1.0 - k.abs_diff(half) as f32 / n as f32 } else { 1.0 };
-        for row in 0..n {
-            let from = (row + side - half) % side * side;
-            let rescale = scale / share(row);
+        let share = |k: usize, of: usize| if padded { 1.0 - k.abs_diff(of / 2) as f32 / of as f32 } else { 1.0 };
+        for row in 0..rows {
+            let from = (row + tall - rows / 2) % tall * side;
+            let rescale = scale / share(row, rows);
             let out = &mut plane.data[row * n..(row + 1) * n];
             for (column, value) in out.iter_mut().enumerate() {
-                *value += self.buffer[from + (column + side - half) % side].re * rescale / share(column);
+                *value += self.buffer[from + (column + side - n / 2) % side].re * rescale / share(column, n);
             }
         }
     }
 
     /// From the transform of `a + i b` to the transform of their correlation, in `turned`.
     fn cross_spectrum(&mut self) {
-        let side = self.side;
-        let negative = |k: usize| if k == 0 { 0 } else { side - k };
-        for row in 0..=side / 2 {
-            for column in 0..side {
-                let (here, there) = (row * side + column, negative(row) * side + negative(column));
+        let Size { width, height } = self.full;
+        let negative = |k: usize, side: usize| if k == 0 { 0 } else { side - k };
+        for row in 0..=width / 2 {
+            for column in 0..height {
+                let there = negative(row, width) * height + negative(column, height);
+                let here = row * height + column;
                 if here > there {
                     continue;
                 }
@@ -386,13 +401,15 @@ impl Correlator {
     }
 }
 
-fn transpose(from: &[Complex32], to: &mut [Complex32], side: usize) {
+/// Swap rows and columns of values stored in rows of `width`.
+fn transpose(from: &[Complex32], to: &mut [Complex32], width: usize) {
     const BLOCK: usize = 8;
-    for r0 in (0..side).step_by(BLOCK) {
-        for c0 in (0..side).step_by(BLOCK) {
-            for r in r0..(r0 + BLOCK).min(side) {
-                for c in c0..(c0 + BLOCK).min(side) {
-                    to[c * side + r] = from[r * side + c];
+    let height = from.len() / width;
+    for r0 in (0..height).step_by(BLOCK) {
+        for c0 in (0..width).step_by(BLOCK) {
+            for r in r0..(r0 + BLOCK).min(height) {
+                for c in c0..(c0 + BLOCK).min(width) {
+                    to[c * height + r] = from[r * width + c];
                 }
             }
         }

@@ -18,20 +18,21 @@ pub(crate) struct Statistics {
 }
 
 impl Statistics {
-    /// Add a pair of matching windows, `size` px wide. `weight` holds the window weights, if any.
-    pub(crate) fn add(&mut self, a: &[f32], b: &[f32], size: usize, weight: Option<&[f32]>, bench: &mut Vec<f32>) {
+    /// Add a pair of matching windows, `width` px wide. `weight` holds the window weights, if any.
+    pub(crate) fn add(&mut self, a: &[f32], b: &[f32], width: usize, weight: Option<&[f32]>, bench: &mut Vec<f32>) {
         let mean = |w: &[f32]| (w.iter().map(|v| f64::from(*v)).sum::<f64>() / w.len() as f64) as f32;
         let (ma, mb) = (mean(a), mean(b));
         let weigh = |k: usize, l: usize| weight.map_or(1.0, |w| w[k] * w[l]);
         self.centre += (0..a.len()).map(|k| f64::from((a[k] - ma) * (b[k] - mb) * weigh(k, k))).sum::<f64>();
-        for (axis, next) in [1, size].into_iter().enumerate() {
+        let height = a.len() / width;
+        for (axis, next) in [1, width].into_iter().enumerate() {
             // difference of the two sides, pixel by pixel; the last line has no neighbour and stays zero
             bench.clear();
             bench.resize(a.len(), 0.0);
             let mut sides = 0.0f64;
-            for row in 0..size - axis {
-                for column in 0..size - (1 - axis) {
-                    let k = row * size + column;
+            for row in 0..height - axis {
+                for column in 0..width - (1 - axis) {
+                    let k = row * width + column;
                     let (forth, back) = ((a[k] - ma) * (b[k + next] - mb), (a[k + next] - ma) * (b[k] - mb));
                     bench[k] = (forth - back) * weigh(k, k + next);
                     sides += f64::from((forth + back) * weigh(k, k + next));
@@ -40,7 +41,7 @@ impl Statistics {
             self.beside[axis] += sides / 2.0;
             let middle = mean(bench);
             bench.iter_mut().for_each(|v| *v -= middle);
-            self.variance[axis] += related(bench, size);
+            self.variance[axis] += related(bench, width);
         }
     }
 
@@ -63,13 +64,14 @@ impl Statistics {
 
 /// Variance of the sum of all values, given that values near each other are related: the sum of their products over all
 /// distances up to `REACH`, stopping along each direction where the relation has died out.
-fn related(values: &[f32], size: usize) -> f64 {
+fn related(values: &[f32], width: usize) -> f64 {
+    let height = values.len() / width;
     let product = |dx: isize, dy: usize| -> f64 {
-        let (from, to) = (dx.min(0).unsigned_abs(), size - dx.max(0) as usize);
-        (0..size - dy)
+        let (from, to) = (dx.min(0).unsigned_abs(), width - dx.max(0) as usize);
+        (0..height - dy)
             .map(|row| {
-                let here = &values[row * size + from..row * size + to];
-                let there = &values[(row + dy) * size + (from as isize + dx) as usize..][..to - from];
+                let here = &values[row * width + from..row * width + to];
+                let there = &values[(row + dy) * width + (from as isize + dx) as usize..][..to - from];
                 f64::from(here.iter().zip(there).map(|(p, q)| p * q).sum::<f32>())
             })
             .sum()

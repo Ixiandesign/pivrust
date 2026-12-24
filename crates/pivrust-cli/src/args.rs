@@ -11,7 +11,7 @@ use pivrust::derive::Quantity;
 use pivrust::io::FieldFormat;
 use pivrust::piv::Pass;
 use pivrust::preprocess::{Background, Step};
-use pivrust::Roi;
+use pivrust::{Roi, Size};
 
 use crate::output::Failure;
 
@@ -172,13 +172,18 @@ pub fn size(text: &str) -> Result<(usize, usize), String> {
     }
 }
 
-/// `WINDOW` or `WINDOW:STEP`
+/// `WINDOW` or `WINDOW:STEP`, each a number or `WIDTHxHEIGHT`
 pub fn pass(text: &str) -> Result<Pass, String> {
-    let parts: Vec<Option<usize>> = text.split(':').map(|v| v.trim().parse().ok()).collect();
+    let side = |text: &str| text.trim().parse::<usize>().ok();
+    let size = |text: &str| match text.split_once(['x', 'X']) {
+        Some((width, height)) => Some(Size::from((side(width)?, side(height)?))),
+        None => side(text).map(Size::from),
+    };
+    let parts: Vec<Option<Size>> = text.split(':').map(size).collect();
     match parts[..] {
-        [Some(window)] => Ok(Pass::new(window, window / 2)),
+        [Some(window)] => Ok(Pass::new(window, window.map(|side| side / 2))),
         [Some(window), Some(step)] => Ok(Pass::new(window, step)),
-        _ => Err("write windows with their steps, like 64:32,32:16".into()),
+        _ => Err("write windows with their steps, like 64:32,32:16 or 64x16:32x8 for width x height".into()),
     }
 }
 
@@ -276,6 +281,10 @@ mod tests {
     fn values_are_read_as_documented() {
         assert_eq!(pass("48:12"), Ok(Pass::new(48, 12)));
         assert_eq!(pass("48"), Ok(Pass::new(48, 24)));
+        assert_eq!(pass("64x16:32x8"), Ok(Pass::new((64, 16), (32, 8))));
+        assert_eq!(pass("64x16"), Ok(Pass::new((64, 16), (32, 8))));
+        assert_eq!(pass("64x16:8"), Ok(Pass::new((64, 16), 8)));
+        assert!(pass("64x16x8").is_err() && pass("64x").is_err() && pass("a:8").is_err());
         assert_eq!(points("1,2:-3,4.5").unwrap().0, [(1.0, 2.0), (-3.0, 4.5)]);
         assert_eq!(range("-1:2"), Ok([-1.0, 2.0]));
         assert_eq!(roi("1,2,3,4"), Ok(Roi { x: 1, y: 2, width: 3, height: 4 }));

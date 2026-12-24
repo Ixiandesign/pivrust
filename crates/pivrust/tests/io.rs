@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use pivrust::io::{
     frame_count, read_field, read_frame, read_image, write_field, write_image, Column, Depth, FieldFormat,
 };
-use pivrust::{Error, Image, Status, VectorField};
+use pivrust::{Error, Image, Reason, Status, VectorField};
 
 fn place(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("pivrust-io-{}", std::process::id()));
@@ -14,7 +14,8 @@ fn place(name: &str) -> PathBuf {
 fn field() -> VectorField {
     let mut f = VectorField::from_fn(vec![15.5, 31.5, 47.5], vec![15.5, 31.5], |x, y| (x / 3.0, (y * x).sqrt()));
     (f.u[1], f.v[1], f.status[1]) = (f64::NAN, f64::NAN, Status::Masked);
-    f.status[4] = Status::SecondPeak;
+    (f.status[4], f.reason[4]) = (Status::SecondPeak, Some(Reason::Neighbours));
+    (f.u[5], f.v[5], f.status[5], f.reason[5]) = (f64::NAN, f64::NAN, Status::Rejected, Some(Reason::NoPeak));
     f.correlation = vec![0.1, 0.2, 0.3, f32::NAN, 0.5, 0.6];
     f.uncertainty_u = vec![0.01; 6];
     f.uncertainty_v = vec![0.02; 6];
@@ -30,6 +31,7 @@ fn same(a: &VectorField, b: &VectorField) -> bool {
     a.x == b.x
         && a.y == b.y
         && a.status == b.status
+        && a.reason == b.reason
         && a.units == b.units
         && wide(&a.u, &b.u)
         && wide(&a.v, &b.v)
@@ -92,6 +94,17 @@ fn csv_keeps_every_digit_and_status() {
     (bare.uncertainty_u, bare.uncertainty_v) = (vec![], vec![]);
     write_field(&path, &bare, &[]).unwrap();
     assert!(same(&read_field(&path).unwrap(), &bare));
+}
+
+#[test]
+fn json_keeps_everything_and_files_without_reasons_are_still_read() {
+    let path = place("field.json");
+    write_field(&path, &field(), &[]).unwrap();
+    assert!(same(&read_field(&path).unwrap(), &field()));
+    let mut old: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    old.as_object_mut().unwrap().remove("reason").unwrap();
+    std::fs::write(&path, old.to_string()).unwrap();
+    assert_eq!(read_field(&path).unwrap().reason, vec![None; 6]);
 }
 
 #[test]

@@ -12,7 +12,7 @@ use pivrust::config::{Method, Smoothing};
 use pivrust::piv::{Correlation, Interpolation, Pass, PhaseFilter, Settings, SubPixel, Weighting};
 use pivrust::preprocess::{Background, Step};
 use pivrust::validate::Limits;
-use pivrust::{wofv, Roi};
+use pivrust::{wofv, Roi, Size};
 
 use crate::session::Session;
 use crate::view::{Tool, View};
@@ -317,6 +317,28 @@ fn area(ui: &mut Ui, session: &mut Session, view: &mut View) {
     });
 }
 
+/// A control for a size: one number, or two if width and height are set `apart`. Returns whether it changed.
+fn extent(ui: &mut Ui, size: &mut Size, least: usize, speed: f64, apart: bool, pass: usize, what: &str) -> bool {
+    let noun = what.split([',', ';']).next().unwrap_or(what);
+    let control = |ui: &mut Ui, value: &mut usize, side: &str, suffix: &str| {
+        let drag = ui.add(DragValue::new(value).range(least..=512).speed(speed).suffix(suffix));
+        let name = format!("{side} of the {noun}, pass {}", pass + 1);
+        named(drag.on_hover_text(format!("{side} of the {what}")), &name).changed()
+    };
+    if apart {
+        // two numbers have to fit where otherwise one stands
+        ui.spacing_mut().item_spacing.x = 3.0;
+        ui.spacing_mut().interact_size.x = 34.0;
+        let width = control(ui, &mut size.width, "Width", "");
+        ui.weak("×");
+        control(ui, &mut size.height, "Height", "") || width
+    } else {
+        let changed = control(ui, &mut size.width, "Side", " px");
+        size.height = size.width;
+        changed
+    }
+}
+
 const METHODS: [(Method, &str, &str); 3] = [
     (Method::Correlation, "Correlation", "Cross-correlation of each pair; right for most recordings"),
     (Method::Ensemble, "Ensemble", "One field for all pairs of a steady flow with few particles, as in micro-PIV"),
@@ -324,7 +346,7 @@ const METHODS: [(Method, &str, &str); 3] = [
 ];
 
 fn analysis(ui: &mut Ui, session: &mut Session) {
-    let last = session.config.piv.passes.last().map_or(0, |p| p.window);
+    let last = session.config.piv.passes.last().map_or(Size::from(0), |p| p.window);
     let summary = match session.config.method {
         Method::Correlation => format!("{last} px windows"),
         Method::Ensemble => format!("ensemble, {last} px windows"),
@@ -370,20 +392,29 @@ fn analysis(ui: &mut Ui, session: &mut Session) {
 fn passes(ui: &mut Ui, piv: &mut Settings) {
     let mut remove = None;
     let count = piv.passes.len();
+    let id = ui.make_persistent_id("apart");
+    let square = |pass: &Pass| pass.window.is_square() && pass.step.is_square();
+    let mut apart = ui.data(|data| data.get_temp(id).unwrap_or(false)) || !piv.passes.iter().all(square);
     for (k, pass) in piv.passes.iter_mut().enumerate() {
         ui.push_id(("pass", k), |ui| {
             row(ui, &format!("Pass {}", k + 1), "Windows of this size, this far apart", |ui| {
-                let window = ui.add(DragValue::new(&mut pass.window).range(8..=512).speed(0.5).suffix(" px"));
-                if window.on_hover_text("Side of the windows; an even number").changed() {
-                    let share = pass.step as f64 / pass.window.max(1) as f64;
-                    pass.window = pass.window / 2 * 2;
-                    if !(0.05..=1.0).contains(&share) {
-                        pass.step = pass.window / 2;
-                    }
+                let old = pass.window;
+                let hint = "windows, an even number";
+                if extent(ui, &mut pass.window, 8, 0.5, apart, k, hint) {
+                    pass.window = pass.window.map(|side| side / 2 * 2);
+                    let step = |window: usize, before: usize, step: usize| {
+                        let share = step as f64 / window.max(1) as f64;
+                        if window == before || (0.05..=1.0).contains(&share) {
+                            step
+                        } else {
+                            window / 2
+                        }
+                    };
+                    pass.step.width = step(pass.window.width, old.width, pass.step.width);
+                    pass.step.height = step(pass.window.height, old.height, pass.step.height);
                 }
                 ui.weak("every");
-                let step = ui.add(DragValue::new(&mut pass.step).range(1..=512).speed(0.25).suffix(" px"));
-                step.on_hover_text("Distance between vectors; half the window is a 50 % overlap");
+                extent(ui, &mut pass.step, 1, 0.25, apart, k, "steps; half the window is a 50 % overlap");
                 if count > 1 && ui.small_button(icon::X).on_hover_text("Remove this pass").clicked() {
                     remove = Some(k);
                 }
@@ -395,9 +426,17 @@ fn passes(ui: &mut Ui, piv: &mut Settings) {
     }
     ui.horizontal(|ui| {
         if ui.button(format!("{}  Add a pass", icon::PLUS)).clicked() {
-            let window = piv.passes.last().map_or(64, |p| (p.window / 4 * 2).max(8));
-            piv.passes.push(Pass::new(window, window / 2));
+            let window = piv.passes.last().map_or(64.into(), |p| p.window.map(|side| (side / 4 * 2).max(8)));
+            piv.passes.push(Pass::new(window, window.map(|side| side / 2)));
         }
+        let hint = "Long flat windows follow a flow that changes fast in one direction only, as along a wall";
+        if ui.checkbox(&mut apart, "Width and height apart").on_hover_text(hint).changed() && !apart {
+            for pass in &mut piv.passes {
+                let smaller = |size: Size| size.width.min(size.height).into();
+                *pass = Pass { window: smaller(pass.window), step: smaller(pass.step) };
+            }
+        }
+        ui.data_mut(|data| data.insert_temp(id, apart));
     });
     row(ui, "Repeat last pass", "Each repetition deforms the windows with the latest result", |ui| {
         named(

@@ -110,7 +110,7 @@ fn a_peak_beyond_the_search_limit_is_ignored() {
     let (a, b) = Scene { width: 64, height: 64, density: 0.05, ..Scene::clean() }.render(flow::uniform(6.0, 0.0));
     let plane = plane(&window(&a, 16, 16, 32), &window(&b, 16, 16, 32), 32, Correlation::Circular);
     assert!((plane.peak(SubPixel::Gauss, None).unwrap().u - 6.0).abs() < 0.3);
-    let limited = plane.peak(SubPixel::Gauss, Some(4)).unwrap();
+    let limited = plane.peak(SubPixel::Gauss, Some(4.into())).unwrap();
     assert!(limited.u.abs() <= 4.5 && limited.v.abs() <= 4.5);
 }
 
@@ -163,4 +163,35 @@ fn summed_planes_reveal_a_peak_that_single_windows_miss() {
     let peak = sum.peak(SubPixel::Gauss, None).unwrap();
     assert!(wrong > 15, "{wrong}");
     assert!((peak.u - 5.0).abs() < 0.2 && (peak.v + 4.0).abs() < 0.2, "{peak:?}");
+}
+
+#[test]
+fn windows_need_not_be_square() {
+    let (w, h) = (24i32, 10i32);
+    let (a, b) = Scene { width: 24, height: 10, density: 0.1, ..Scene::default() }.render(flow::uniform(1.0, 1.0));
+    let (a, b) = (a.data(), b.data());
+    let mean = |v: &[f32]| v.iter().sum::<f32>() / (w * h) as f32;
+    let (ma, mb) = (mean(a), mean(b));
+    let norm = |v: &[f32], m: f32| v.iter().map(|x| (x - m).powi(2)).sum::<f32>().sqrt();
+    for kind in [Correlation::Circular, Correlation::Linear] {
+        let mut plane = Plane::new((24, 10));
+        Correlator::new((24, 10), kind, PhaseFilter::Off).add(a, b, &mut plane);
+        for (dx, dy) in [(0i32, 0i32), (9, 2), (-12, 4), (3, -5)] {
+            let (mut sum, mut overlap) = (0.0, 1.0);
+            for (y, x) in (0..h).flat_map(|y| (0..w).map(move |x| (y, x))) {
+                let (p, q) = (x + dx, y + dy);
+                let (p, q) = match kind {
+                    Correlation::Circular => (p.rem_euclid(w), q.rem_euclid(h)),
+                    Correlation::Linear if p < 0 || q < 0 || p >= w || q >= h => continue,
+                    Correlation::Linear => (p, q),
+                };
+                sum += (a[(y * w + x) as usize] - ma) * (b[(q * w + p) as usize] - mb);
+            }
+            if kind == Correlation::Linear {
+                overlap = (1.0 - dx.abs() as f32 / w as f32) * (1.0 - dy.abs() as f32 / h as f32);
+            }
+            let expected = sum / overlap / (norm(a, ma) * norm(b, mb));
+            assert!((plane.at(dx, dy) - expected).abs() < 1e-5, "{kind:?} {dx} {dy}: {} {expected}", plane.at(dx, dy));
+        }
+    }
 }

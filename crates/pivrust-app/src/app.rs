@@ -298,6 +298,7 @@ impl eframe::App for App {
 mod tests {
     use eframe::egui::{accesskit::Role, pos2, Pos2, Theme};
     use egui_kittest::{kittest::Queryable, Harness};
+    use pivrust::piv::Pass;
     use pivrust::Status;
 
     use super::*;
@@ -425,7 +426,31 @@ mod tests {
             (field.index(2, 1), (field.x[2], field.y[1]))
         };
         click(&mut window, p);
-        assert_eq!(app(&mut window).results.shown().unwrap().pixels.status[k], Status::Rejected);
+        let shown = app(&mut window).results.shown().unwrap();
+        assert_eq!(shown.pixels.status[k], Status::Rejected);
+        assert_eq!(shown.describe(k), "rejected: taken out by hand");
+        assert!(
+            window.query_by_label_contains("taken out by hand").is_some(),
+            "the numbers say why vectors are missing"
+        );
+    }
+
+    #[test]
+    fn windows_can_be_flat() {
+        let mut window = opened("flat");
+        press(&mut window, "Width and height apart");
+        window.run_steps(3);
+        let height = |window: &mut Window| window.query_all_by_label("Height of the windows, pass 1").count();
+        assert_eq!(height(&mut window), 1);
+        app(&mut window).session.config.piv.passes = vec![Pass::new((64, 16), (16, 8))];
+        press(&mut window, "Analyse pair");
+        let shown = app(&mut window).results.shown().unwrap();
+        assert!(shown.pixels.rows() > shown.pixels.columns() && shown.field.valid_share() > 0.9);
+        // back to one number, that of the smaller side
+        press(&mut window, "Width and height apart");
+        window.run_steps(3);
+        assert_eq!(app(&mut window).session.config.piv.passes, [Pass::new(16, 8)]);
+        assert_eq!(height(&mut window), 0);
     }
 
     #[test]
@@ -481,7 +506,7 @@ mod tests {
     #[test]
     fn mistakes_are_shown_in_the_window() {
         let mut window = opened("mistake");
-        app(&mut window).session.config.piv.passes[0].window = 500;
+        app(&mut window).session.config.piv.passes[0].window = 500.into();
         press(&mut window, "Analyse pair");
         let message = app(&mut window).session.message.clone().unwrap();
         assert!(message.error);

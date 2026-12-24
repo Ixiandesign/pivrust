@@ -2,7 +2,7 @@
 
 use crate::numerics::dct::{dctn, idctn};
 use crate::numerics::gaps::{spread, straighten};
-use crate::{Error, Result, Status, VectorField};
+use crate::{Error, Reason, Result, Status, VectorField};
 
 /// Allowed range of each component, in the units of the field.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,36 +72,47 @@ impl Checks {
         Self { median_threshold: None, ..Self::default() }
     }
 
-    /// True for each vector that fails a check. Missing vectors are not flagged.
-    pub fn flag(&self, field: &VectorField) -> Vec<bool> {
+    /// For each vector the first check that it fails, if any. Missing vectors are not flagged.
+    pub fn flag(&self, field: &VectorField) -> Vec<Option<Reason>> {
         let present: Vec<bool> = field.u.iter().zip(&field.v).map(|(u, v)| !(u + v).is_nan()).collect();
-        let mut bad: Vec<bool> = (0..field.len())
+        let mut bad: Vec<Option<Reason>> = (0..field.len())
             .map(|k| {
                 let outside = |value: f64, [low, high]: [f64; 2]| value < low || value > high;
-                present[k]
-                    && (self.limits.is_some_and(|l| outside(field.u[k], l.u) || outside(field.v[k], l.v))
-                        || self.min_correlation.is_some_and(|m| field.correlation[k] < m)
-                        || self.min_peak_ratio.is_some_and(|m| field.peak_ratio[k] < m))
+                if !present[k] {
+                    None
+                } else if self.limits.is_some_and(|l| outside(field.u[k], l.u) || outside(field.v[k], l.v)) {
+                    Some(Reason::Limits)
+                } else if self.min_correlation.is_some_and(|m| field.correlation[k] < m) {
+                    Some(Reason::Correlation)
+                } else if self.min_peak_ratio.is_some_and(|m| field.peak_ratio[k] < m) {
+                    Some(Reason::PeakRatio)
+                } else {
+                    None
+                }
             })
             .collect();
         if let Some(most) = self.deviation {
-            let used: Vec<usize> = (0..field.len()).filter(|&k| present[k] && !bad[k]).collect();
+            let used: Vec<usize> = (0..field.len()).filter(|&k| present[k] && bad[k].is_none()).collect();
             for component in [&field.u, &field.v] {
                 let n = used.len().max(1) as f64;
                 let mean = used.iter().map(|&k| component[k]).sum::<f64>() / n;
                 let deviation = (used.iter().map(|&k| (component[k] - mean).powi(2)).sum::<f64>() / n).sqrt();
-                used.iter().filter(|&&k| (component[k] - mean).abs() > most * deviation).for_each(|&k| bad[k] = true);
+                let far = |k: usize| (component[k] - mean).abs() > most * deviation;
+                used.iter().filter(|&&k| far(k)).for_each(|&k| bad[k] = Some(Reason::Deviation));
             }
         }
         if let Some(threshold) = self.median_threshold {
             // a wrong vector can make a good neighbour look wrong, so test again without the ones found
             let earlier = bad.clone();
             for _ in 0..3 {
-                let next: Vec<bool> = (0..field.len())
+                let next: Vec<Option<Reason>> = (0..field.len())
                     .map(|k| {
-                        let known = |i: usize| present[i] && !bad[i];
+                        if !present[k] || earlier[k].is_some() {
+                            return earlier[k];
+                        }
+                        let known = |i: usize| present[i] && bad[i].is_none();
                         let distance = self.distance(field, k, field.u[k], field.v[k], &known);
-                        present[k] && (earlier[k] || distance.map_or(bad[k], |d| d > threshold))
+                        distance.map_or(bad[k], |d| (d > threshold).then_some(Reason::Neighbours))
                     })
                     .collect();
                 if next == bad {
@@ -170,7 +181,7 @@ impl Checks {
         (usual(&mut across), usual(&mut down))
     }
 
-    /// Empty the vectors that fail and mark them [`Status::Rejected`]. Returns how many there were.
+    /// Empty the vectors that fail, mark them [`Status::Rejected`] and note the reason. Returns how many there were.
     pub fn apply(&self, field: &mut VectorField) -> usize {
         self.settle(field, &[])
     }
@@ -180,8 +191,8 @@ impl Checks {
         let flags = self.flag(field);
         let mut better = Vec::new();
         if let Some(threshold) = self.median_threshold {
-            let known = |i: usize| !flags[i] && !(field.u[i] + field.v[i]).is_nan();
-            for (k, alternative) in second.iter().enumerate().filter(|(k, _)| flags[*k]) {
+            let known = |i: usize| flags[i].is_none() && !(field.u[i] + field.v[i]).is_nan();
+            for (k, alternative) in second.iter().enumerate().filter(|(k, _)| flags[*k].is_some()) {
                 if let Some((u, v)) = *alternative {
                     if self.distance(field, k, u, v, &known).is_some_and(|d| d <= threshold) {
                         better.push((k, u, v));
@@ -190,8 +201,8 @@ impl Checks {
             }
         }
         let mut count = 0;
-        for k in (0..field.len()).filter(|&k| flags[k]) {
-            (field.u[k], field.v[k], field.status[k]) = (f64::NAN, f64::NAN, Status::Rejected);
+        for (k, reason) in flags.iter().enumerate().filter_map(|(k, reason)| reason.map(|r| (k, r))) {
+            field.reject(k, reason);
             count += 1;
         }
         for &(k, u, v) in &better {

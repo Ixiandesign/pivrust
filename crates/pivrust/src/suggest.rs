@@ -44,34 +44,41 @@ pub fn suggest(first: &Image, second: &Image) -> Result<Suggestion> {
     if density <= 0.0 {
         return Err(nothing());
     }
-    let coarse = (side / 2).clamp(16, 256) & !7;
-    let look = Settings {
-        passes: vec![Pass::new(coarse, coarse / 4), Pass::new((coarse / 2).max(16), (coarse / 4).max(8))],
-        refinements: 0,
-        interpolation: Interpolation::Linear,
-        uncertainty: false,
-        ..Settings::default()
+    // a quick analysis: how fast the flow is, and which share of the vectors passes the checks
+    let look = |passes: Vec<Pass>| -> Result<(f64, f64)> {
+        let quick = Settings {
+            passes,
+            refinements: 0,
+            interpolation: Interpolation::Linear,
+            uncertainty: false,
+            ..Settings::default()
+        };
+        let field = analyze(first, second, None, &quick)?;
+        let mut speeds: Vec<f64> = field.magnitude().into_iter().filter(|s| !s.is_nan()).collect();
+        if speeds.is_empty() {
+            return Err(nothing());
+        }
+        speeds.sort_by(f64::total_cmp);
+        Ok((speeds[(speeds.len() - 1) * 99 / 100], field.valid_share()))
     };
-    let field = analyze(first, second, None, &look)?;
-    let mut speeds: Vec<f64> = field.magnitude().into_iter().filter(|s| !s.is_nan()).collect();
-    if speeds.is_empty() {
-        return Err(nothing());
-    }
-    speeds.sort_by(f64::total_cmp);
-    let largest = speeds[(speeds.len() - 1) * 99 / 100];
-
-    // multiples of 8 with a half or a third as step
     let round = |w: f64| ((w / 8.0).ceil() as usize * 8).clamp(16, side & !7);
     let last = round((PARTICLES / density).sqrt()).min(round(side as f64 / 3.0));
-    let start = round((4.0 * largest).max(2.0 * last as f64));
-    let mut windows = vec![start];
-    while windows[windows.len() - 1] / 2 > last {
-        windows.push(round(windows[windows.len() - 1] as f64 / 2.0));
-    }
-    windows.push(last);
-    windows.dedup();
-    let settings =
-        Settings { passes: windows.into_iter().map(|w| Pass::new(w, w / 2)).collect(), ..Settings::default() };
+    let windows = |largest: f64| -> Vec<Pass> {
+        let start = round((4.0 * largest).max(2.0 * last as f64));
+        let mut windows = vec![start];
+        while windows[windows.len() - 1] / 2 > last {
+            windows.push(round(windows[windows.len() - 1] as f64 / 2.0));
+        }
+        windows.push(last);
+        windows.dedup();
+        windows.into_iter().map(|w| Pass::new(w, w / 2)).collect()
+    };
+    // large windows find any displacement but blur small structures, so the settings they lead to have a look as well
+    let coarse = (side / 2).clamp(16, 256) & !7;
+    let (fastest, _) = look(vec![Pass::new(coarse, coarse / 4), Pass::new((coarse / 2).max(16), (coarse / 4).max(8))])?;
+    let (seen, accepted) = look(windows(fastest))?;
+    let largest = fastest.max(seen);
+    let settings = Settings { passes: windows(largest), ..Settings::default() };
 
     let mut notes = Vec::new();
     if diameter < 1.8 {
@@ -84,10 +91,10 @@ pub fn suggest(first: &Image, second: &Image) -> Result<Suggestion> {
             "The particle images are {diameter:.1} px wide. Smaller ones, 2 to 4 px, would be located more exactly."
         ));
     }
-    if field.valid_share() < 0.8 {
+    if accepted < 0.8 {
         notes.push(format!(
-            "Only {:.0} % of the vectors passed the checks in a first look. Look for reflections, particles that leave the light sheet, or a pulse separation that is too long.",
-            100.0 * field.valid_share()
+            "Only {:.0} % of the vectors passed the checks in a quick analysis. Look for reflections, particles that leave the light sheet, or a pulse separation that is too long.",
+            100.0 * accepted
         ));
     }
     if largest < 1.0 {

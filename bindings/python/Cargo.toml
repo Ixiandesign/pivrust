@@ -19,3 +19,6 @@ pivrust = { path = "../../crates/pivrust" }
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py313"] }
 numpy = "0.30"
 rayon = "1.10"
+
+[lints]
+workspace = true

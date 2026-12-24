@@ -44,3 +44,19 @@ fn it_warns_about_known_problems() {
     let blank = Image::from_fn(128, 128, |_, _| 0.5);
     assert!(suggest(&blank, &blank).is_err());
 }
+
+#[test]
+fn a_small_vortex_is_seen_with_its_full_speed_and_without_a_false_alarm() {
+    let scene = Scene { noise: 0.02, ..Scene::default() };
+    let (a, b) = scene.render(flow::lamb_oseen(255.5, 255.5, 1500.0, 45.0));
+    let found = suggest(&a, &b).unwrap();
+    assert!((found.largest_displacement - 3.38).abs() < 0.25, "{}", found.largest_displacement);
+    assert_eq!(found.notes, [""; 0]);
+}
+
+#[test]
+fn images_that_do_not_belong_together_are_noticed() {
+    let render = |seed| Scene { seed, ..Scene::default() }.render(flow::uniform(0.0, 0.0)).0;
+    let found = suggest(&render(1), &render(2)).unwrap();
+    assert!(found.notes.iter().any(|n| n.contains("passed the checks")), "{:?}", found.notes);
+}

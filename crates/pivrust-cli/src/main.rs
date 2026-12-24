@@ -1,0 +1,117 @@
+//! Particle image velocimetry on the command line. See `README.md` for a tour and `pivrust help` for the reference.
+
+mod args;
+mod extract;
+mod fields;
+mod images;
+mod output;
+mod recipe;
+mod run;
+
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
+
+use output::{Failure, Report};
+
+const EXAMPLES: &str = "\
+Examples:
+  pivrust suggest a.tif b.tif -o recipe.toml    look at a pair and write matching settings
+  pivrust run images/ -c recipe.toml -o out     analyse a folder of image pairs
+  pivrust plot out/0001_a.csv -q vorticity -o plot.png
+
+Exit codes: 0 done, 1 a file or an analysis failed, 2 wrong usage or settings, 130 interrupted.";
+
+/// Particle image velocimetry: from particle images to vector fields
+#[derive(Parser)]
+#[command(name = "pivrust", version, after_help = EXAMPLES, arg_required_else_help = true)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+    /// Print one JSON document instead of text; errors become JSON on standard error
+    #[arg(long, global = true)]
+    json: bool,
+    /// Print errors only
+    #[arg(long, short = 'Q', global = true)]
+    quiet: bool,
+    /// Number of threads; all processor cores by default. Results do not depend on it
+    #[arg(long, global = true, value_name = "N")]
+    threads: Option<usize>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Analyse images: correlation, ensemble correlation or optical flow
+    Run(Box<run::Args>),
+    /// Look at an image pair and suggest settings
+    Suggest(recipe::Suggest),
+    /// Write a recipe with all settings, or check one
+    Config(recipe::Args),
+    /// Prepare images: subtract the background, filter
+    Preprocess(images::Preprocess),
+    /// Make particle images with a known displacement
+    Synth(images::Synth),
+    /// Check, fill and smooth saved fields
+    Clean(fields::Clean),
+    /// Add vorticity, strain and other quantities to saved fields
+    Derive(fields::Derive),
+    /// Mean flow and turbulence from several fields
+    Stats(fields::Stats),
+    /// Values along lines and inside regions
+    #[command(subcommand)]
+    Extract(extract::Extract),
+    /// Write a field in another format or in physical units
+    Convert(fields::Convert),
+    /// Differences between two fields, for example a result and the truth
+    Compare(fields::Compare),
+    /// Draw a field as SVG or PNG
+    Plot(fields::Draw),
+    /// Describe images and fields
+    Info(images::Info),
+}
+
+fn execute(cli: &Cli) -> Result<Report, Failure> {
+    if let Some(threads) = cli.threads {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build_global();
+        pool.map_err(|e| Failure::usage(format!("--threads {threads}: {e}")))?;
+    }
+    match &cli.command {
+        Command::Run(args) => args.run(!cli.json && !cli.quiet),
+        Command::Suggest(args) => args.run(),
+        Command::Config(args) => args.run(),
+        Command::Preprocess(args) => args.run(),
+        Command::Synth(args) => args.run(),
+        Command::Clean(args) => args.run(),
+        Command::Derive(args) => args.run(),
+        Command::Stats(args) => args.run(),
+        Command::Extract(args) => args.run(),
+        Command::Convert(args) => args.run(),
+        Command::Compare(args) => args.run(),
+        Command::Plot(args) => args.run(),
+        Command::Info(args) => args.run(),
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match execute(&cli) {
+        Ok(report) => {
+            report.print(cli.json, cli.quiet);
+            ExitCode::SUCCESS
+        }
+        Err(failure) => {
+            failure.print(cli.json);
+            ExitCode::from(failure.code)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+
+    #[test]
+    fn the_arguments_are_consistent() {
+        super::Cli::command().debug_assert();
+    }
+}

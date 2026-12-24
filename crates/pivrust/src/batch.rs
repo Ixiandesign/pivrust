@@ -50,7 +50,7 @@ pub struct Frames {
 const EXTENSIONS: [&str; 6] = ["png", "tif", "tiff", "bmp", "jpg", "jpeg"];
 
 /// Compare names so that `im2` comes before `im10`.
-fn natural(a: &str, b: &str) -> Ordering {
+pub fn natural_order(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
     loop {
         let (Some(&p), Some(&q)) = (a.first(), b.first()) else {
@@ -93,13 +93,15 @@ impl Frames {
                 };
                 let entries = std::fs::read_dir(path).map_err(|e| io(path, e))?;
                 let mut found: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(image).collect();
-                found.sort_by(|a, b| natural(&a.to_string_lossy(), &b.to_string_lossy()));
+                found.sort_by(|a, b| natural_order(&a.to_string_lossy(), &b.to_string_lossy()));
                 files.extend(found);
             } else {
                 files.push(path.clone());
             }
         }
-        let counts: Vec<usize> = files.par_iter().map(|f| frame_count(f)).collect::<Result<_>>()?;
+        // collected twice so that the first file with an error is reported, not whichever thread found one first
+        let counts: Vec<Result<usize>> = files.par_iter().map(|f| frame_count(f)).collect();
+        let counts: Vec<usize> = counts.into_iter().collect::<Result<_>>()?;
         let stem = |p: &Path| p.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let mut list = Vec::new();
         for (file, count) in files.into_iter().zip(counts) {

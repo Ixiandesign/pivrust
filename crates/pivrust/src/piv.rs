@@ -384,6 +384,8 @@ struct Frames {
     height: usize,
     a: Vec<f32>,
     b: Vec<f32>,
+    /// Pixels of deformed images that were taken from beyond the border of the first or second image.
+    beyond: Option<Vec<bool>>,
 }
 
 impl Frames {
@@ -398,7 +400,18 @@ impl Frames {
             }
         };
         let (a, b) = rayon::join(|| ready(first, -0.5), || ready(second, 0.5));
-        Self { width, height, a, b }
+        let beyond = shift.dense.as_ref().map(|(du, dv)| {
+            // half a pixel is no more than the pixel at the border covers
+            let leaves = |at: usize, d: f32, n: usize| {
+                let room = at.min(n - 1 - at) as f32 + 0.5;
+                0.5 * d.abs() > room
+            };
+            (0..width * height)
+                .into_par_iter()
+                .map(|k| leaves(k % width, du[k], width) || leaves(k / width, dv[k], height))
+                .collect()
+        });
+        Self { width, height, a, b, beyond }
     }
 }
 
@@ -451,16 +464,27 @@ impl Bench {
         };
         copy(&frames.a, at.0 - back_x, at.1 - back_y, &mut self.a);
         copy(&frames.b, at.0 - back_x + move_by.0, at.1 - back_y + move_by.1, &mut self.b);
-        if let Some(mask) = mask {
-            let hidden = |k: usize| {
-                let (x, y) = (at.0 + (k % window) as i64, at.1 + (k / window) as i64);
-                x < 0 || y < 0 || x >= w || y >= h || mask.is_excluded(x as usize, y as usize)
-            };
-            let list: Vec<usize> = (0..window * window).filter(|&k| hidden(k)).collect();
-            if !list.is_empty() {
-                blank(&mut self.a, &list);
-                blank(&mut self.b, &list);
+        // Pixels under the mask or beyond the border carry no particles. Left as they are they would look like a
+        // pattern that stands still.
+        let inside = |x: i64, y: i64| x >= 0 && y >= 0 && x < w && y < h;
+        let within = |x: i64, y: i64| inside(x, y) && inside(x + size - 1, y + size - 1);
+        let (ax, ay) = (at.0 - back_x, at.1 - back_y);
+        let (bx, by) = (ax + move_by.0, ay + move_by.1);
+        if mask.is_none() && frames.beyond.is_none() && within(ax, ay) && within(bx, by) {
+            return;
+        }
+        let hidden = |k: usize| {
+            let (c, r) = ((k % window) as i64, (k / window) as i64);
+            if !inside(ax + c, ay + r) || !inside(bx + c, by + r) || !inside(at.0 + c, at.1 + r) {
+                return true;
             }
+            let (x, y) = ((at.0 + c) as usize, (at.1 + r) as usize);
+            mask.is_some_and(|m| m.is_excluded(x, y)) || frames.beyond.as_ref().is_some_and(|b| b[y * frames.width + x])
+        };
+        let list: Vec<usize> = (0..window * window).filter(|&k| hidden(k)).collect();
+        if !list.is_empty() {
+            blank(&mut self.a, &list);
+            blank(&mut self.b, &list);
         }
     }
 }

@@ -19,6 +19,8 @@ workspace = true
 default = ["io"]
 # Reading and writing images, configuration files and batch runs. Without it the crate needs no file access.
 io = ["serde", "dep:image", "dep:tiff", "dep:toml", "dep:serde_json"]
+# Turn plots into PNG images, with the fonts of the system.
+png = ["io", "dep:resvg"]
 # Serialise settings and results with serde.
 serde = ["dep:serde"]
 
@@ -28,6 +30,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 libm = "0.2"
 matrixmultiply = "0.3"
 rayon = "1.10"
+resvg = { version = "0.51", optional = true }
 rustfft = "6.4"
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }

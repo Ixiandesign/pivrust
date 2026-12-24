@@ -229,3 +229,24 @@ fn an_empty_image_gives_no_vectors_and_no_error() {
     assert!(field.u.iter().all(|u| u.is_nan()));
     assert!(field.status.iter().all(|s| *s == Status::Rejected));
 }
+
+/// Particles that leave the image must not drag the vectors beside its border along.
+#[test]
+fn vectors_at_the_border_are_nearly_as_good_as_inside() {
+    let (mut edge, mut inner) = (Vec::new(), Vec::new());
+    for seed in 0..12 {
+        let scene = Scene { width: 192, height: 128, seed, ..Scene::default() };
+        let (a, b) = scene.render(flow::uniform(6.3, -3.15));
+        let f = analyze(&a, &b, None, &Settings::default()).unwrap();
+        for k in 0..f.len() {
+            let (column, row) = (k % f.columns(), k / f.columns());
+            let outer = column == 0 || row == 0 || column == f.columns() - 1 || row == f.rows() - 1;
+            let error = (f.u[k] - 6.3).hypot(f.v[k] + 3.15);
+            if error.is_finite() {
+                (if outer { &mut edge } else { &mut inner }).push(error);
+            }
+        }
+    }
+    let rms = |e: &[f64]| (e.iter().map(|v| v * v).sum::<f64>() / e.len() as f64).sqrt();
+    assert!(rms(&edge) < 2.5 * rms(&inner), "border {:.4}, inside {:.4}", rms(&edge), rms(&inner));
+}

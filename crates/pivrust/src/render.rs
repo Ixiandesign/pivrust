@@ -197,7 +197,7 @@ impl Plot {
             let pixels = image.to_u8();
             picture(
                 &mut out,
-                &png(&pixels, image.width(), image.height(), ExtendedColorType::L8),
+                &encode(&pixels, image.width(), image.height(), ExtendedColorType::L8),
                 (left, top),
                 (left + wide, top + tall),
             );
@@ -220,7 +220,7 @@ impl Plot {
                 })
                 .collect();
             let (cx, cy) = (ends(&field.x, dx), ends(&field.y, dy));
-            let heat = png(&pixels, field.columns(), field.rows(), ExtendedColorType::Rgba8);
+            let heat = encode(&pixels, field.columns(), field.rows(), ExtendedColorType::Rgba8);
             picture(&mut out, &heat, (px(cx.0), py(cy.0)), (px(cx.1), py(cy.1)));
             color_bar(
                 &mut out,
@@ -412,7 +412,25 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-fn png(pixels: &[u8], width: usize, height: usize, kind: ExtendedColorType) -> Vec<u8> {
+/// Turn an SVG document into a PNG image, `scale` px per unit. Text uses the fonts of the system.
+///
+/// # Errors
+/// If the document is no SVG or the image would be empty or too large.
+#[cfg(feature = "png")]
+pub fn png(svg: &str, scale: f32) -> Result<Vec<u8>> {
+    use resvg::{tiny_skia, usvg};
+    let failed = |reason: String| Error::Computation(format!("the plot cannot be drawn: {reason}"));
+    let fonts = usvg::FontdbResolver::system();
+    let resolvers = usvg::Resolvers { font: &fonts, ..usvg::Resolvers::default() };
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &resolvers).map_err(|e| failed(e.to_string()))?;
+    let side = |length: f32| (length * scale).round() as u32;
+    let mut pixels = tiny_skia::Pixmap::new(side(tree.size().width()), side(tree.size().height()))
+        .ok_or_else(|| failed("its size is impossible".into()))?;
+    resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixels.as_mut());
+    pixels.encode_png().map_err(|e| failed(e.to_string()))
+}
+
+fn encode(pixels: &[u8], width: usize, height: usize, kind: ExtendedColorType) -> Vec<u8> {
     let mut out = Vec::new();
     let encoder = image::codecs::png::PngEncoder::new(&mut out);
     encoder.write_image(pixels, width as u32, height as u32, kind).expect("the buffer has the size of the image");

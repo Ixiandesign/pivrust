@@ -88,3 +88,15 @@ fn a_field_without_vectors_still_gives_a_plot() {
     assert!(!svg.contains("NaN"));
     roxmltree::Document::parse(&svg).unwrap();
 }
+
+#[cfg(feature = "png")]
+#[test]
+fn a_plot_becomes_an_image_of_twice_the_size() {
+    let svg = Plot { quantity: Some(Quantity::Speed), width: 300, ..Plot::default() }.svg(&field(), None).unwrap();
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("plot.png");
+    std::fs::write(&path, pivrust::render::png(&svg, 2.0).unwrap()).unwrap();
+    let image = pivrust::io::read_image(&path).unwrap();
+    assert_eq!(image.width(), 600);
+    assert!(image.get(1, 1) > 0.99 && image.data().iter().any(|v| *v < 0.3), "white margin, dark ink");
+    assert!(pivrust::render::png("no plot", 1.0).is_err());
+}

@@ -14,6 +14,7 @@ use crate::correlate::{Correlator, Peak, Plane};
 pub use crate::interpolate::Interpolation;
 use crate::interpolate::{Sampler, Surface};
 use crate::numerics::gaps::spread;
+use crate::uncertainty::Statistics;
 use crate::validate::Checks;
 use crate::{Error, Image, Mask, Result, Roi, Status, VectorField};
 
@@ -81,7 +82,8 @@ pub struct Settings {
     pub max_masked: f64,
     /// The checks on the final vectors. Between passes the median test always runs.
     pub checks: Checks,
-    /// Estimate the uncertainty of each vector from the correlation statistics (Wieneke 2015).
+    /// Estimate the uncertainty of each vector from the correlation statistics (Wieneke 2015). The scatter that repeated
+    /// deformation adds is included; bias, for example from peak locking, is not.
     pub uncertainty: bool,
     /// Analyse this part of the image only.
     pub roi: Option<Roi>,
@@ -268,36 +270,75 @@ impl Predictor {
     }
 }
 
-/// Local least-squares parabola over about one window. Without it, repeated deformation amplifies waves shorter than the
-/// window, to which the correlation responds with the wrong sign (Schrijer and Scarano 2008). At 50 % overlap the grid
-/// cannot hold such waves and nothing is changed.
+/// Local least-squares parabola over about one window. Without it, repeated deformation amplifies scatter and waves
+/// shorter than the window, to which the correlation responds weakly or with the wrong sign (Schrijer and Scarano 2008).
 fn damp(values: &[f64], columns: usize, pass: Pass) -> Vec<f64> {
-    let reach = (pass.window as f64 / pass.step as f64 / 2.0).round() as usize;
-    if reach < 2 {
-        return values.to_vec();
-    }
     let along = |values: &[f64], n: usize, stride: usize, lanes: usize, jump: usize| -> Vec<f64> {
         let mut out = values.to_vec();
         for lane in 0..lanes {
             for k in 0..n {
-                let m = reach.min(k).min(n - 1 - k) as i64;
-                if m < 2 {
-                    continue;
-                }
-                // weights of a parabola fitted to 2m + 1 points, read at the middle (Savitzky and Golay 1964)
-                let norm = ((4 * m * m - 1) * (2 * m + 3)) as f64 / 3.0;
-                out[lane * jump + k * stride] = (-m..=m)
-                    .map(|i| {
-                        let weight = (3 * m * m + 3 * m - 1 - 5 * i * i) as f64 / norm;
-                        weight * values[lane * jump + (k as i64 + i) as usize * stride]
-                    })
-                    .sum();
+                let m = damping_reach(pass).min(k).min(n - 1 - k);
+                let at = |i: usize| values[lane * jump + i * stride];
+                let pairs = (1..=m).map(|i| parabola_weight(m, i) * (at(k - i) + at(k + i)));
+                out[lane * jump + k * stride] = parabola_weight(m, 0) * at(k) + pairs.sum::<f64>();
             }
         }
         out
     };
     let rows = values.len() / columns;
     along(&along(values, columns, 1, rows, columns), rows, columns, columns, 1)
+}
+
+/// Grid points on each side that the damping uses.
+fn damping_reach(pass: Pass) -> usize {
+    // windows that overlap less than half do not feed each other's scatter
+    if pass.window < 2 * pass.step { 0 } else { ((pass.window as f64 / pass.step as f64 / 2.0).round() as usize).max(2) }
+}
+
+/// Weight at distance `i` of a parabola fitted to `2 m + 1` points and read at the middle (Savitzky and Golay 1964).
+fn parabola_weight(m: usize, i: usize) -> f64 {
+    if m < 2 {
+        return if i == 0 { 1.0 } else { 0.0 };
+    }
+    let (m, i) = (m as f64, i as f64);
+    3.0 * (3.0 * m * m + 3.0 * m - 1.0 - 5.0 * i * i) / ((4.0 * m * m - 1.0) * (2.0 * m + 3.0))
+}
+
+/// How much the scatter of the vectors has grown after `rounds` repetitions of a pass, relative to that of a single
+/// correlation. Overlapping windows share their scatter, and each repetition takes out of the images only the part of it
+/// that lasts over a whole window. Linear theory: `e' = n + (1 - W) D e` for each wave on the grid, with the response `W`
+/// of the window and `D` of the damping.
+fn growth(pass: Pass, weighting: Weighting, rounds: usize) -> f64 {
+    const N: usize = 32;
+    let (window, step) = (pass.window, pass.step);
+    let weight: Vec<f64> =
+        (0..window).map(|k| if weighting == Weighting::Gaussian { gaussian(k, window).powi(2) } else { 1.0 }).collect();
+    let total: f64 = weight.iter().sum();
+    let reach = damping_reach(pass);
+    // response of the window, response of the damping and power of the scatter, along one axis
+    let along: Vec<[f64; 3]> = (0..N)
+        .map(|k| {
+            let wave = std::f64::consts::PI * k as f64 / N as f64;
+            let middle = (window - 1) as f64 / 2.0;
+            let seen = weight.iter().enumerate().map(|(x, w)| w * (wave * (x as f64 - middle) / step as f64).cos()).sum::<f64>();
+            let damped = (1..=reach).map(|i| 2.0 * parabola_weight(reach, i) * (wave * i as f64).cos()).sum::<f64>();
+            let shared = |lag: usize| weight.iter().zip(&weight[lag * step..]).map(|(p, q)| p * q).sum::<f64>();
+            let power = (1..=(window - 1) / step).map(|lag| 2.0 * shared(lag) * (wave * lag as f64).cos()).sum::<f64>();
+            [seen / total, parabola_weight(reach, 0) + damped, (shared(0) + power).max(0.0)]
+        })
+        .collect();
+    let (mut before, mut after) = (0.0, 0.0);
+    for (i, a) in along.iter().enumerate() {
+        for (j, b) in along.iter().enumerate() {
+            let kept = (1.0 - a[0] * b[0]) * a[1] * b[1];
+            let gain = (0..rounds).fold(1.0, |gain, _| 1.0 + kept * gain);
+            // the axes themselves count once, all other waves have a mirror image
+            let power = a[2] * b[2] * if i == 0 { 1.0 } else { 2.0 } * if j == 0 { 1.0 } else { 2.0 };
+            before += power;
+            after += power * gain * gain;
+        }
+    }
+    (after / before).sqrt()
 }
 
 /// Displacement at every pixel, or per window as whole pixels.
@@ -375,9 +416,7 @@ impl Bench {
     fn new(window: usize, settings: &Settings) -> Self {
         let mut correlator = Correlator::new(window, settings.correlation, settings.phase_filter);
         if settings.weighting == Weighting::Gaussian {
-            let middle = (window - 1) as f64 / 2.0;
-            let weight = |k: usize| (-2.0 * ((k as f64 - middle) / (window as f64 / 2.0)).powi(2)).exp();
-            correlator = correlator.with_weights((0..window * window).map(|k| (weight(k / window) * weight(k % window)) as f32).collect());
+            correlator = correlator.with_weights(gaussian_weights(window));
         }
         let pixels = vec![0.0; window * window];
         Self { correlator, a: pixels.clone(), b: pixels, plane: Plane::new(window), part: Plane::new(window) }
@@ -478,7 +517,27 @@ fn run<'a>(pairs: usize, load: &Load<'a>, mask: Option<&Mask>, settings: &Settin
         let (mut field, alternatives) = assemble(&grid, &shift, &peaks);
         let checks = if number + 1 == count { settings.checks } else { Checks::default() };
         checks.settle(&mut field, &alternatives);
-        predictor = Some(Predictor::new(&grid, &field));
+        let next = Predictor::new(&grid, &field);
+        if number + 1 == count && settings.uncertainty {
+            // match the images with the final vectors once more, then see how well they agree
+            let kind = if settings.interpolation == Interpolation::None { Interpolation::Cubic } else { settings.interpolation };
+            let shift = Shift::new(Some(&next), &grid, width, height, kind);
+            let mut statistics = vec![Statistics::default(); grid.len()];
+            for k in 0..pairs {
+                let (a, b) = fetch(k)?;
+                add_statistics(&mut statistics, &Frames::new(&a, &b, mask, &shift, kind), &grid, mask, settings);
+            }
+            let same = settings.passes.iter().rev().take_while(|p| **p == last).count() - 1 + settings.refinements;
+            let deformed = settings.interpolation != Interpolation::None;
+            let growth = if deformed { growth(last, settings.weighting, same) as f32 } else { 1.0 };
+            let scaled = |(u, v): (f32, f32)| (u * growth, v * growth);
+            (field.uncertainty_u, field.uncertainty_v) = statistics
+                .iter()
+                .zip(&field.status)
+                .map(|(s, status)| if status.is_measured() { scaled(s.uncertainty()) } else { (f32::NAN, f32::NAN) })
+                .unzip();
+        }
+        predictor = Some(next);
         result = Some(field);
     }
     Ok(result.expect("there is at least one pass"))
@@ -499,6 +558,30 @@ fn single(frames: &Frames, grid: &Grid, mask: Option<&Mask>, shift: &Shift, sett
             },
         )
         .collect()
+}
+
+fn add_statistics(statistics: &mut [Statistics], frames: &Frames, grid: &Grid, mask: Option<&Mask>, settings: &Settings) {
+    let window = grid.pass.window;
+    let weights = (settings.weighting == Weighting::Gaussian).then(|| gaussian_weights(window));
+    statistics.par_iter_mut().enumerate().for_each_init(
+        || (Bench::new(window, settings), Vec::new()),
+        |(bench, spare), (at, out)| {
+            if !grid.closed[at] {
+                let place = (grid.left[at % grid.left.len()] as i64, grid.top[at / grid.left.len()] as i64);
+                bench.cut(frames, mask, window, place, (0, 0));
+                out.add(&bench.a, &bench.b, window, weights.as_deref(), spare);
+            }
+        },
+    );
+}
+
+/// Weight of pixel `k` along one side of a Gaussian window.
+fn gaussian(k: usize, window: usize) -> f64 {
+    (-2.0 * ((k as f64 - (window - 1) as f64 / 2.0) / (window as f64 / 2.0)).powi(2)).exp()
+}
+
+fn gaussian_weights(window: usize) -> Vec<f32> {
+    (0..window * window).map(|k| (gaussian(k / window, window) * gaussian(k % window, window)) as f32).collect()
 }
 
 /// Correlate window `at` into `bench.plane`.
@@ -545,4 +628,26 @@ fn assemble(grid: &Grid, shift: &Shift, peaks: &[Option<Peak>]) -> (VectorField,
         }
     }
     (field, alternatives)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scatter_grows_with_repetition_and_overlap_but_settles() {
+        let of = |step, rounds| growth(Pass::new(32, step), Weighting::Uniform, rounds);
+        assert_eq!(of(16, 0), 1.0);
+        assert!(of(16, 1) > 1.05 && of(8, 2) > of(16, 2));
+        assert!((of(8, 60) - of(8, 40)).abs() < 0.02 && of(8, 60) < 2.0);
+    }
+
+    #[test]
+    fn damping_leaves_a_parabola_alone_and_removes_the_shortest_wave() {
+        let parabola: Vec<f64> = (0..90).map(|k| ((k % 10) as f64 - 3.0).powi(2) + 0.5 * (k / 10) as f64).collect();
+        let same = damp(&parabola, 10, Pass::new(32, 8));
+        assert!(same.iter().zip(&parabola).all(|(a, b)| (a - b).abs() < 1e-9));
+        let wave: Vec<f64> = (0..90).map(|k| if k % 2 == 0 { 1.0 } else { -1.0 }).collect();
+        assert!(damp(&wave, 10, Pass::new(32, 8))[45].abs() < 0.5);
+    }
 }

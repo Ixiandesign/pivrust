@@ -11,6 +11,7 @@ pub mod numerics;
 pub mod piv;
 pub mod post;
 pub mod synthetic;
+mod uncertainty;
 pub mod validate;
 pub mod wofv;
 

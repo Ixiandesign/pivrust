@@ -182,7 +182,8 @@ impl Config {
     /// # Errors
     /// If the file cannot be written.
     pub fn write(&self, path: &Path) -> Result<()> {
-        write(path, self.to_toml().as_bytes())
+        let head = concat!("# Written by pivrust ", env!("CARGO_PKG_VERSION"), "\n\n");
+        write(path, (head.to_string() + &self.to_toml()).as_bytes())
     }
 
     /// Prepare one image: background, then the steps, then rectification.

@@ -34,6 +34,7 @@
 //! | Mean flow and turbulence | [`statistics`] |
 //! | Profiles, circulation, streamlines | [`sample`] |
 //! | Plots | [`render`] |
+//! | Save results in several forms | [`export`] |
 //! | Whole series with one recipe | [`batch`], [`config`] |
 //! | Images with known displacement | [`synthetic`] |
 //! | Shear zones in metal cutting | [`machining`] |
@@ -48,6 +49,7 @@
 //! # Features
 //!
 //! - `io` (on by default): files, configuration, batch runs and plots. Without it the crate never touches a file.
+//! - `png`: also turns plots into PNG images.
 //! - `serde`: settings and results can be serialised. Implied by `io`.
 #![warn(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
@@ -60,6 +62,8 @@ pub mod config;
 pub mod correlate;
 pub mod derive;
 pub mod error;
+#[cfg(feature = "io")]
+pub mod export;
 pub mod field;
 pub mod image;
 mod interpolate;

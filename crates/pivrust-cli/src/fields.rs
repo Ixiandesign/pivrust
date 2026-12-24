@@ -5,17 +5,17 @@ use std::path::{Path, PathBuf};
 use pivrust::calibration::Calibration;
 use pivrust::config::{Repair, Smoothing};
 use pivrust::derive::{compute, Derivative, Quantity};
+use pivrust::export::{write_averages, write_plot};
 use pivrust::io::{read_field, read_image, write_field, Column, FieldFormat};
 use pivrust::render::Plot;
 use pivrust::sample::value_at;
-use pivrust::statistics::{Averages, Statistics};
+use pivrust::statistics::Statistics;
 use pivrust::validate::{Checks, Limits};
 use pivrust::VectorField;
 use serde_json::{json, Value};
 
-use crate::args::{self, PlotKind, Scale};
+use crate::args::{self, Scale};
 use crate::output::{may_write, name, summary, summary_line, value, Failure, Report};
-use crate::run::save_plot;
 
 /// Where the results of a command on several fields go.
 #[derive(clap::Args)]
@@ -186,22 +186,6 @@ impl Convert {
     }
 }
 
-/// Write a mean field with its turbulence quantities.
-pub fn write_averages(path: &Path, averages: &Averages) -> pivrust::Result<()> {
-    let square = format!("({})²", averages.mean.units.velocity);
-    let count: Vec<f64> = averages.count.iter().map(|n| *n as f64).collect();
-    let (energy, intensity) = (averages.kinetic_energy(), averages.turbulence_intensity());
-    let columns = [
-        Column { name: "uu", unit: &square, values: &averages.uu },
-        Column { name: "vv", unit: &square, values: &averages.vv },
-        Column { name: "uv", unit: &square, values: &averages.uv },
-        Column { name: "kinetic_energy", unit: &square, values: &energy },
-        Column { name: "turbulence_intensity", unit: "", values: &intensity },
-        Column { name: "count", unit: "", values: &count },
-    ];
-    write_field(path, &averages.mean, &columns)
-}
-
 #[derive(clap::Args)]
 pub struct Stats {
     /// Fields on the same grid, in CSV or JSON
@@ -333,11 +317,10 @@ pub struct Draw {
 
 impl Draw {
     pub fn run(&self) -> Result<Report, Failure> {
-        let kind = match self.output.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
-            Some("svg") => PlotKind::Svg,
-            Some("png") => PlotKind::Png,
-            _ => return Err(Failure::usage("the plot must end in .svg or .png")),
-        };
+        let extension = self.output.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+        if !["svg", "png"].contains(&extension.as_str()) {
+            return Err(Failure::usage("the plot must end in .svg or .png"));
+        }
         may_write([self.output.as_path()], self.force)?;
         let field = read_field(&self.field)?;
         let image = self.image.as_deref().map(read_image).transpose()?;
@@ -360,7 +343,7 @@ impl Draw {
             ..Plot::default()
         };
         let svg = plot.svg(&field, image.as_ref().map(|i| (i, &calibration)))?;
-        save_plot(&self.output, kind, &svg)?;
+        write_plot(&self.output, &svg)?;
         Ok(Report::new(format!("wrote {}", name(&self.output)), json!({ "file": name(&self.output) })))
     }
 }

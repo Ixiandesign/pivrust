@@ -53,5 +53,9 @@ required-features = ["io"]
 name = "render"
 required-features = ["io"]
 
+[[test]]
+name = "export"
+required-features = ["io"]
+
 [dev-dependencies]
 roxmltree = "0.20"

@@ -1,24 +1,23 @@
 //! `run`: from images to fields.
 
 use std::io::IsTerminal;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
 use pivrust::batch::{self, Frames, Pairing};
 use pivrust::config::{Config, Method, Smoothing};
-use pivrust::derive::{compute, Derivative, Quantity};
-use pivrust::io::{write_field, Column};
+use pivrust::derive::Quantity;
+use pivrust::export::{names, write_averages, Export};
 use pivrust::piv::Pass;
 use pivrust::preprocess::Step;
-use pivrust::render::{self, Plot};
+use pivrust::render::Plot;
 use pivrust::statistics::Statistics;
-use pivrust::{Roi, VectorField};
+use pivrust::Roi;
 use serde_json::{json, Value};
 
 use crate::args::{self, BackgroundName, MethodName, PlotKind, PresetName, Scale};
-use crate::fields::write_averages;
 use crate::output::{may_write, name, summary, summary_line, Failure, Report};
 use crate::recipe;
 
@@ -130,10 +129,10 @@ impl Args {
         Ok(config)
     }
 
-    /// The files of one result.
-    fn files(&self, stem: &str) -> Vec<PathBuf> {
-        let kinds = self.format.iter().map(String::as_str).chain(self.plot.map(PlotKind::extension));
-        kinds.map(|kind| self.output.join(format!("{stem}.{kind}"))).collect()
+    fn export(&self) -> Export {
+        let plot = self.plot.map(|kind| kind.extension().to_string());
+        let formats = self.format.iter().cloned().chain(plot).collect();
+        Export { formats, quantities: self.quantities.clone(), plot: Plot::default() }
     }
 
     pub fn run(&self, chatty: bool) -> Result<Report, Failure> {
@@ -151,14 +150,8 @@ impl Args {
         }
         config.calibration.check()?;
 
-        let ensemble = config.method == Method::Ensemble;
-        // every image of a pair with the reference has the same first image, so the second one gives the name
-        let named = |(a, b): (usize, usize)| if config.pairing == Pairing::Reference { b } else { a };
-        let stems: Vec<String> = if ensemble {
-            vec!["ensemble".into()]
-        } else {
-            pairs.iter().enumerate().map(|(k, p)| format!("{:04}_{}", k + 1, frames.name(named(*p)))).collect()
-        };
+        let stems = names(&config, &frames);
+        let export = self.export();
         let mut warnings = Vec::new();
         if config.pairing == Pairing::Pairs && frames.len() % 2 == 1 {
             warnings.push(format!("{} has no partner and was left out", frames.name(frames.len() - 1)));
@@ -175,7 +168,7 @@ impl Args {
         let settings = self.output.join("settings.toml");
         let log = self.output.join("run.json");
         let mean = self.output.join(format!("mean.{}", self.format[0]));
-        let planned: Vec<PathBuf> = stems.iter().flat_map(|s| self.files(s)).collect();
+        let planned: Vec<PathBuf> = stems.iter().flat_map(|s| export.files(&self.output, s)).collect();
         let extra = self.average.then_some(&mean);
         may_write([&settings, &log].into_iter().chain(extra).chain(&planned).map(PathBuf::as_path), self.force)?;
 
@@ -191,8 +184,8 @@ impl Args {
             if output.number == 0 {
                 config.write(&settings)?;
             }
-            let files = self.files(&stems[output.number]);
-            self.write(&files, &output.field)?;
+            let files = export.files(&self.output, &stems[output.number]);
+            export.write(&files, &output.field)?;
             if self.average {
                 statistics.add(&output.field)?;
             }
@@ -240,40 +233,6 @@ impl Args {
         std::fs::write(&log, format!("{report:#}\n")).map_err(failed)?;
         Ok(Report::new(warned(text, &warnings), report))
     }
-
-    fn write(&self, files: &[PathBuf], field: &VectorField) -> pivrust::Result<()> {
-        let extra: Vec<Vec<f64>> = self.quantities.iter().map(|q| compute(field, *q, Derivative::Central)).collect();
-        let units: Vec<String> = self.quantities.iter().map(|q| q.unit(&field.units)).collect();
-        let columns: Vec<Column> = self
-            .quantities
-            .iter()
-            .zip(&extra)
-            .zip(&units)
-            // u and v are always there
-            .filter(|((q, _), _)| !matches!(q, Quantity::U | Quantity::V))
-            .map(|((q, values), unit)| Column { name: q.name(), unit, values })
-            .collect();
-        for file in &files[..self.format.len()] {
-            write_field(file, field, &columns)?;
-        }
-        if let (Some(kind), Some(file)) = (self.plot, files.last()) {
-            let plot = Plot { quantity: self.quantities.first().copied(), ..Plot::default() };
-            save_plot(file, kind, &plot.svg(field, None)?)?;
-        }
-        Ok(())
-    }
-}
-
-pub fn save_plot(path: &Path, kind: PlotKind, svg: &str) -> pivrust::Result<()> {
-    let bytes = match kind {
-        PlotKind::Svg => svg.as_bytes().to_vec(),
-        PlotKind::Png => render::png(svg, 1.0)?,
-    };
-    let failed = |source| pivrust::Error::Io { path: path.display().to_string(), source };
-    if let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(folder).map_err(failed)?;
-    }
-    std::fs::write(path, bytes).map_err(failed)
 }
 
 fn warned(mut text: String, warnings: &[String]) -> String {

@@ -1,5 +1,9 @@
 //! Particle image velocimetry.
+#[cfg(feature = "io")]
+pub mod batch;
 pub mod calibration;
+#[cfg(feature = "io")]
+pub mod config;
 pub mod correlate;
 pub mod derive;
 pub mod error;
@@ -17,6 +21,7 @@ pub mod post;
 pub mod preprocess;
 pub mod sample;
 pub mod statistics;
+pub mod suggest;
 pub mod synthetic;
 mod uncertainty;
 pub mod validate;

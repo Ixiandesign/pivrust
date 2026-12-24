@@ -53,7 +53,13 @@ jobs:
       - name: Licences of everything inside the programs
         run: cargo about generate --workspace -o crates/pivrust-app/THIRD-PARTY.html about.hbs
       - name: Installer
-        run: cargo packager --release -p pivrust-app
+        run: |
+          case "$RUNNER_OS" in
+            Windows) formats=nsis ;;
+            Linux) formats=deb,appimage ;;
+            macOS) formats=dmg ;;
+          esac
+          cargo packager --release -p pivrust-app --formats "$formats"
       - name: Command line
         run: |
           mkdir -p command-line

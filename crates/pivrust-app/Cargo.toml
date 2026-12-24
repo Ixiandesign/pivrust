@@ -35,16 +35,27 @@ winresource = "0.1"
 [package.metadata.packager]
 product-name = "PIVRust"
 identifier = "io.github.ixiandesign.pivrust"
-category = "Science"
+category = "Education"
 description = "Particle image velocimetry: images in, vector fields out"
 homepage = "https://github.com/Ixiandesign/pivrust"
 copyright = "PIVRust contributors, MIT or Apache-2.0"
 license-file = "LICENSE-MIT"
 icons = ["assets/icon.png", "assets/icon.ico"]
-resources = ["THIRD-PARTY.html", "../pivrust/NOTICE", "../pivrust/licenses"]
 before-packaging-command = "cargo build --release -p pivrust-app -p pivrust-cli"
 binaries-dir = "../../target/release"
 out-dir = "../../target/installer"
+
+[[package.metadata.packager.resources]]
+src = "THIRD-PARTY.html"
+target = "licences/THIRD-PARTY.html"
+
+[[package.metadata.packager.resources]]
+src = "../pivrust/NOTICE"
+target = "licences/NOTICE.txt"
+
+[[package.metadata.packager.resources]]
+src = "../pivrust/licenses"
+target = "licences"
 
 # the command line comes along
 [[package.metadata.packager.binaries]]

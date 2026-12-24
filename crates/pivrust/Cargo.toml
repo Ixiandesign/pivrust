@@ -57,5 +57,13 @@ required-features = ["io"]
 name = "export"
 required-features = ["io"]
 
+[[example]]
+name = "first_field"
+required-features = ["io"]
+
+[[example]]
+name = "folder"
+required-features = ["io"]
+
 [dev-dependencies]
 roxmltree = "0.20"

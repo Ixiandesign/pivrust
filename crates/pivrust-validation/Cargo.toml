@@ -1,0 +1,20 @@
+[package]
+name = "pivrust-validation"
+description = "Checks pivrust on synthetic images and open datasets and writes docs/validation.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+pivrust = { path = "../pivrust" }
+rayon = "1.12"
+sha2 = "0.11"
+ureq = "3.6"
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" font-family="system-ui, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<line x1="64" x2="620.0" y1="308.0" y2="308.0" stroke="#e7e7e7"/><text x="56.0" y="312.0" text-anchor="end" fill="#666666">0</text>
+<line x1="64" x2="620.0" y1="255.2" y2="255.2" stroke="#e7e7e7"/><text x="56.0" y="259.2" text-anchor="end" fill="#666666">0.2</text>
+<line x1="64" x2="620.0" y1="202.4" y2="202.4" stroke="#e7e7e7"/><text x="56.0" y="206.4" text-anchor="end" fill="#666666">0.4</text>
+<line x1="64" x2="620.0" y1="149.6" y2="149.6" stroke="#e7e7e7"/><text x="56.0" y="153.6" text-anchor="end" fill="#666666">0.6</text>
+<line x1="64" x2="620.0" y1="96.8" y2="96.8" stroke="#e7e7e7"/><text x="56.0" y="100.8" text-anchor="end" fill="#666666">0.8</text>
+<line x1="64" x2="620.0" y1="44.0" y2="44.0" stroke="#e7e7e7"/><text x="56.0" y="48.0" text-anchor="end" fill="#666666">1</text>
+<text x="64.0" y="326.0" text-anchor="middle" fill="#666666">0</text>
+<text x="156.7" y="326.0" text-anchor="middle" fill="#666666">2</text>
+<text x="249.3" y="326.0" text-anchor="middle" fill="#666666">4</text>
+<text x="342.0" y="326.0" text-anchor="middle" fill="#666666">6</text>
+<text x="434.7" y="326.0" text-anchor="middle" fill="#666666">8</text>
+<text x="527.3" y="326.0" text-anchor="middle" fill="#666666">10</text>
+<text x="620.0" y="326.0" text-anchor="middle" fill="#666666">12</text>
+<text x="342.0" y="348.0" text-anchor="middle" fill="#191919">particle pairs per window</text>
+<text transform="translate(16 176.0) rotate(-90)" text-anchor="middle" fill="#191919">share of right vectors</text>
+<line x1="64" x2="620.0" y1="57.2" y2="57.2" stroke="#666666" stroke-width="1.5" stroke-dasharray="5 4"/><text x="68.0" y="51.2" fill="#666666">95 %</text>
+<polyline points="110.3,139.6 156.7,85.0 203.0,63.3 249.3,55.3 295.7,48.1 342.0,46.8 388.3,45.5 434.7,44.3 527.3,44.3 620.0,44.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="110.3" cy="139.6" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="156.7" cy="85.0" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="203.0" cy="63.3" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="249.3" cy="55.3" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="295.7" cy="48.1" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="342.0" cy="46.8" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="388.3" cy="45.5" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="434.7" cy="44.3" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="527.3" cy="44.3" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="620.0" cy="44.3" r="3.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="64.0" x2="84.0" y1="20" y2="20" stroke="#257de0" stroke-width="2"/><circle cx="74.0" cy="20" r="3.5" fill="#257de0"/><text x="90.0" y="24" fill="#191919">no particles lost</text>
+<polyline points="110.3,151.0 156.7,103.0 203.0,76.7 249.3,64.1 295.7,55.6 342.0,50.2 388.3,47.6 434.7,45.5 527.3,45.0 620.0,44.5" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="110.3" cy="151.0" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="156.7" cy="103.0" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="203.0" cy="76.7" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="249.3" cy="64.1" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="295.7" cy="55.6" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="342.0" cy="50.2" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="388.3" cy="47.6" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="434.7" cy="45.5" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="527.3" cy="45.0" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="620.0" cy="44.5" r="3.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="220.2" x2="240.2" y1="20" y2="20" stroke="#f47230" stroke-width="2"/><circle cx="230.2" cy="20" r="3.5" fill="#f47230"/><text x="246.2" y="24" fill="#191919">25 % lost</text>
+<polyline points="110.3,176.0 156.7,135.8 203.0,103.8 249.3,92.5 295.7,77.5 342.0,66.9 388.3,61.8 434.7,59.7 527.3,53.8 620.0,50.2" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="110.3" cy="176.0" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="156.7" cy="135.8" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="203.0" cy="103.8" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="249.3" cy="92.5" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="295.7" cy="77.5" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="342.0" cy="66.9" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="388.3" cy="61.8" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="434.7" cy="59.7" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="527.3" cy="53.8" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="620.0" cy="50.2" r="3.5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="323.6" x2="343.6" y1="20" y2="20" stroke="#00b894" stroke-width="2"/><circle cx="333.6" cy="20" r="3.5" fill="#00b894"/><text x="349.6" y="24" fill="#191919">50 % lost</text>
+</svg>

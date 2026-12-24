@@ -18,11 +18,11 @@ fn error(field: &VectorField, truth: impl Fn(f64, f64) -> (f64, f64)) -> f64 {
 #[test]
 fn optical_flow_measures_a_vortex_at_every_step() {
     let truth = flow::lamb_oseen(128.0, 128.0, 300.0, 30.0);
-    let (a, b) = Scene { width: 257, height: 257, density: 0.08, ..Scene::default() }.render(&truth);
+    let (a, b) = Scene { width: 257, height: 257, density: 0.08, ..Scene::default() }.render(truth);
     let field = analyze(&a, &b, None, &Settings { step: 4, ..Settings::default() }).unwrap();
     assert_eq!((field.columns(), field.rows()), (64, 64));
     assert_eq!((field.x[0], field.x[1]), (1.5, 5.5));
-    let e = error(&field, &truth);
+    let e = error(&field, truth);
     assert!(e < 0.1, "{e}");
 }
 
@@ -43,6 +43,12 @@ fn impossible_settings_and_small_images_are_refused() {
     let (a, b) = Scene { width: 100, height: 50, ..Scene::default() }.render(flow::uniform(1.0, 0.0));
     assert!(matches!(analyze(&a, &b, None, &Settings::default()), Err(Error::Size(_))));
     let (a, b) = Scene { width: 100, height: 100, ..Scene::default() }.render(flow::uniform(1.0, 0.0));
-    assert!(matches!(analyze(&a, &b, None, &Settings { step: 0, ..Settings::default() }), Err(Error::Setting { name: "step", .. })));
-    assert!(matches!(analyze(&a, &b, None, &Settings { smoothness: f64::NAN, ..Settings::default() }), Err(Error::Setting { name: "smoothness", .. })));
+    assert!(matches!(
+        analyze(&a, &b, None, &Settings { step: 0, ..Settings::default() }),
+        Err(Error::Setting { name: "step", .. })
+    ));
+    assert!(matches!(
+        analyze(&a, &b, None, &Settings { smoothness: f64::NAN, ..Settings::default() }),
+        Err(Error::Setting { name: "smoothness", .. })
+    ));
 }

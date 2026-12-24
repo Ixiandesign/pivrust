@@ -12,7 +12,13 @@ fn field() -> VectorField {
 #[test]
 fn pixels_become_lengths_and_speeds() {
     // 50 px are 1 mm, the pulses are 2 ms apart
-    let c = Calibration { length_per_px: 0.02, length_unit: "mm".into(), interval: 0.002, time_unit: "s".into(), ..Calibration::default() };
+    let c = Calibration {
+        length_per_px: 0.02,
+        length_unit: "mm".into(),
+        interval: 0.002,
+        time_unit: "s".into(),
+        ..Calibration::default()
+    };
     let f = c.apply(&field());
     assert!((f.x[2] - 0.6).abs() < 1e-12 && (f.y[1] - 0.3).abs() < 1e-12);
     assert!((f.u[0] - 10.0).abs() < 1e-9 && (f.v[3] - 30.0).abs() < 1e-9);
@@ -33,11 +39,17 @@ fn y_can_point_up_from_a_chosen_origin() {
 fn the_scale_follows_from_two_points() {
     let c = Calibration::default().with_distance((10.0, 10.0), (40.0, 50.0), 5.0, "mm").unwrap();
     assert!((c.length_per_px - 0.1).abs() < 1e-12 && c.length_unit == "mm");
-    assert!(matches!(Calibration::default().with_distance((1.0, 1.0), (1.0, 1.0), 5.0, "mm"), Err(Error::Setting { .. })));
+    assert!(matches!(
+        Calibration::default().with_distance((1.0, 1.0), (1.0, 1.0), 5.0, "mm"),
+        Err(Error::Setting { .. })
+    ));
 }
 
 fn dots(map: impl Fn(f64, f64) -> (f64, f64)) -> Vec<((f64, f64), (f64, f64))> {
-    (0..7).flat_map(|r| (0..9).map(move |c| (c as f64 * 25.0 + 10.0, r as f64 * 25.0 + 10.0))).map(|(x, y)| (map(x, y), (x, y))).collect()
+    (0..7)
+        .flat_map(|r| (0..9).map(move |c| (c as f64 * 25.0 + 10.0, r as f64 * 25.0 + 10.0)))
+        .map(|(x, y)| (map(x, y), (x, y)))
+        .collect()
 }
 
 fn tilted(x: f64, y: f64) -> (f64, f64) {
@@ -67,9 +79,12 @@ fn lens_distortion_needs_the_cubic_model() {
 
 #[test]
 fn a_rectified_image_looks_like_the_original() {
-    let (flat, _) = Scene { width: 230, height: 180, diameter: 4.0, ..Scene::default() }.render(flow::uniform(0.0, 0.0));
+    let (flat, _) =
+        Scene { width: 230, height: 180, diameter: 4.0, ..Scene::default() }.render(flow::uniform(0.0, 0.0));
     // what the camera sees: the flat scene at the place the tilted camera shows it
-    let back = Rectification::fit(&dots(tilted).into_iter().map(|(a, b)| (b, a)).collect::<Vec<_>>(), Model::Projective).unwrap();
+    let back =
+        Rectification::fit(&dots(tilted).into_iter().map(|(a, b)| (b, a)).collect::<Vec<_>>(), Model::Projective)
+            .unwrap();
     let seen = back.image(&flat, 260, 200);
     let again = Rectification::fit(&dots(tilted), Model::Projective).unwrap().image(&seen, 230, 180);
     let inner = |image: &Image| Image::from_fn(150, 110, |x, y| image.get(x + 40, y + 35));

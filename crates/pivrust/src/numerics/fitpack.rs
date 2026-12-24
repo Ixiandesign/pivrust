@@ -66,10 +66,7 @@ pub(crate) struct Mat {
 impl Mat {
     /// A `rows x cols` matrix of zeros.
     pub(crate) fn zeros(rows: usize, cols: usize) -> Self {
-        Self {
-            cols,
-            data: vec![0.0; rows.max(1) * cols.max(1)],
-        }
+        Self { cols, data: vec![0.0; rows.max(1) * cols.max(1)] }
     }
 
     /// Row `i` (1-based) as a slice of `cols` values (column `j` at position `j - 1`).
@@ -216,14 +213,7 @@ pub(crate) fn fpdisc(t: &[f64], n: usize, k2: usize) -> Mat {
 /// `fprati`: the zero of the rational interpolant `r(p) = (u p + v) / (p + w)` through
 /// `(p1, f1)`, `(p2, f2)`, `(p3, f3)` (`p3 <= 0` stands for infinity); afterwards the bracket
 /// `(p1, f1) .. (p3, f3)` is narrowed with `(p2, f2)`.
-pub(crate) fn fprati(
-    p1: &mut f64,
-    f1: &mut f64,
-    p2: f64,
-    f2: f64,
-    p3: &mut f64,
-    f3: &mut f64,
-) -> f64 {
+pub(crate) fn fprati(p1: &mut f64, f1: &mut f64, p2: f64, f2: f64, p3: &mut f64, f3: &mut f64) -> f64 {
     let p = if *p3 > 0.0 {
         let h1 = *f1 * (f2 - *f3);
         let h2 = f2 * (*f3 - *f1);
@@ -321,16 +311,7 @@ pub(crate) struct PIteration {
 impl PIteration {
     /// Start with `p`, `f1 = fp0 - s` (at p = 0) and `f3 = fpms` (at p = infinity).
     pub(crate) fn new(p: f64, f1: f64, f3: f64, acc: f64) -> Self {
-        Self {
-            p,
-            p1: 0.0,
-            f1,
-            p3: -1.0,
-            f3,
-            ich1: false,
-            ich3: false,
-            acc,
-        }
+        Self { p, p1: 0.0, f1, p3: -1.0, f3, ich1: false, ich3: false, acc }
     }
 
     /// One step (FITPACK: after `fpms = fp - s` was found not to satisfy the tolerance).
@@ -379,14 +360,7 @@ impl PIteration {
         if f2 >= self.f1 || f2 <= self.f3 {
             return Err(2);
         }
-        self.p = fprati(
-            &mut self.p1,
-            &mut self.f1,
-            p2,
-            f2,
-            &mut self.p3,
-            &mut self.f3,
-        );
+        self.p = fprati(&mut self.p1, &mut self.f1, p2, f2, &mut self.p3, &mut self.f3);
         Ok(())
     }
 }

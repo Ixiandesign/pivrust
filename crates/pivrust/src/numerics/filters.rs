@@ -92,7 +92,15 @@ fn structure_offsets(structure: &[bool], srows: usize, scols: usize) -> Vec<(isi
 /// `scipy.ndimage.binary_erosion(mask, structure, border_value=border_value)` (one iteration, origin 0): a pixel stays
 /// true when every pixel under a true element of `structure` is true, pixels beyond the edges counting as
 /// `border_value`. (An empty structure leaves every pixel true; SciPy's behaviour there was not checked.)
-pub fn binary_erosion(mask: &[bool], rows: usize, cols: usize, structure: &[bool], srows: usize, scols: usize, border_value: bool) -> Vec<bool> {
+pub fn binary_erosion(
+    mask: &[bool],
+    rows: usize,
+    cols: usize,
+    structure: &[bool],
+    srows: usize,
+    scols: usize,
+    border_value: bool,
+) -> Vec<bool> {
     assert_eq!(mask.len(), rows * cols);
     let offsets = structure_offsets(structure, srows, scols);
     let at = |r: isize, c: isize| -> bool {
@@ -115,7 +123,15 @@ pub fn binary_erosion(mask: &[bool], rows: usize, cols: usize, structure: &[bool
 /// true when some true element of `structure`, at offset `(dr, dc)` from its centre, has a true pixel at `p - (dr, dc)`
 /// (the Minkowski sum: the mask is copied to every offset of the structure), pixels beyond the edges counting as
 /// `border_value`.
-pub fn binary_dilation(mask: &[bool], rows: usize, cols: usize, structure: &[bool], srows: usize, scols: usize, border_value: bool) -> Vec<bool> {
+pub fn binary_dilation(
+    mask: &[bool],
+    rows: usize,
+    cols: usize,
+    structure: &[bool],
+    srows: usize,
+    scols: usize,
+    border_value: bool,
+) -> Vec<bool> {
     assert_eq!(mask.len(), rows * cols);
     let offsets = structure_offsets(structure, srows, scols);
     let at = |r: isize, c: isize| -> bool {
@@ -260,7 +276,13 @@ fn uniform_pass<T: Sample>(src: &[T], rows: usize, cols: usize, size: usize, axi
 /// `scipy.ndimage.uniform_filter(data, size=(size_rows, size_cols), mode="reflect")`: the pass along rows (axis 0) and
 /// then the pass along columns, each stored in the input's type (so an `f32` image is rounded to `f32` between the two).
 /// An axis of size 1 is skipped.
-pub fn uniform_filter_reflect<T: Sample>(data: &[T], rows: usize, cols: usize, size_rows: usize, size_cols: usize) -> Vec<T> {
+pub fn uniform_filter_reflect<T: Sample>(
+    data: &[T],
+    rows: usize,
+    cols: usize,
+    size_rows: usize,
+    size_cols: usize,
+) -> Vec<T> {
     assert_eq!(data.len(), rows * cols);
     assert!(size_rows >= 1 && size_cols >= 1);
     if data.is_empty() {
@@ -293,7 +315,7 @@ mod tests {
         let data = [1.0, 2.0, 3.0, 4.0, 100.0, 6.0, 7.0, 8.0, 9.0];
         let out = median_filter_reflect(&data, 3, 3, 3, 3);
         assert_eq!(out[4], 6.0); // sorted window 1 2 3 4 6 7 8 9 100 -> 6
-        // corner (0, 0): window rows {0, 0, 1}, columns {0, 0, 1}: 1 1 2 1 1 2 4 4 100 -> sorted 1 1 1 1 2 2 4 4 100 -> 2
+                                 // corner (0, 0): window rows {0, 0, 1}, columns {0, 0, 1}: 1 1 2 1 1 2 4 4 100 -> sorted 1 1 1 1 2 2 4 4 100 -> 2
         assert_eq!(out[0], 2.0);
     }
 
@@ -342,7 +364,13 @@ mod tests {
 
     #[test]
     fn the_fast_disk_erosion_is_the_edge_padded_erosion() {
-        for &(rows, cols, radius, density, seed) in &[(23usize, 31usize, 5usize, 93u64, 1u64), (9, 7, 5, 97, 2), (40, 12, 3, 80, 3), (6, 6, 1, 70, 4), (17, 19, 8, 99, 5)] {
+        for &(rows, cols, radius, density, seed) in &[
+            (23usize, 31usize, 5usize, 93u64, 1u64),
+            (9, 7, 5, 97, 2),
+            (40, 12, 3, 80, 3),
+            (6, 6, 1, 70, 4),
+            (17, 19, 8, 99, 5),
+        ] {
             let mask = pseudo_mask(rows, cols, seed, density);
             let fast = erode_disk_edge(&mask, rows, cols, radius);
             // reference: pad by the edge value, erode with a zero border, crop
@@ -350,7 +378,10 @@ mod tests {
             let mut padded = vec![false; pr * pc];
             for i in 0..pr {
                 for j in 0..pc {
-                    let (si, sj) = (clamp_index(i as isize - radius as isize, rows), clamp_index(j as isize - radius as isize, cols));
+                    let (si, sj) = (
+                        clamp_index(i as isize - radius as isize, rows),
+                        clamp_index(j as isize - radius as isize, cols),
+                    );
                     padded[i * pc + j] = mask[si * cols + sj];
                 }
             }
@@ -372,7 +403,14 @@ mod tests {
         // 1 x 6 row, size 3: the window is [j - 1, j + 1], the edges reflected (a | a b ..., .. f | f)
         let data = [1.0f64, 2.0, 4.0, 8.0, 16.0, 32.0];
         let out = uniform_filter_reflect(&data, 1, 6, 1, 3);
-        let expected = [(1.0 + 1.0 + 2.0) / 3.0, (1.0 + 2.0 + 4.0) / 3.0, (2.0 + 4.0 + 8.0) / 3.0, (4.0 + 8.0 + 16.0) / 3.0, (8.0 + 16.0 + 32.0) / 3.0, (16.0 + 32.0 + 32.0) / 3.0];
+        let expected = [
+            (1.0 + 1.0 + 2.0) / 3.0,
+            (1.0 + 2.0 + 4.0) / 3.0,
+            (2.0 + 4.0 + 8.0) / 3.0,
+            (4.0 + 8.0 + 16.0) / 3.0,
+            (8.0 + 16.0 + 32.0) / 3.0,
+            (16.0 + 32.0 + 32.0) / 3.0,
+        ];
         for (a, b) in out.iter().zip(expected) {
             assert!((a - b).abs() < 1e-14, "{a} {b}");
         }

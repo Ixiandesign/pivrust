@@ -20,7 +20,14 @@ thread_local! {
 #[inline]
 #[target_feature(enable = "avx2,fma")]
 unsafe fn tile<const ROWS: usize>(
-    k: usize, a: *const f64, rs: isize, cs: isize, mut b: *const f64, c: *mut f64, ld: usize, add: bool,
+    k: usize,
+    a: *const f64,
+    rs: isize,
+    cs: isize,
+    mut b: *const f64,
+    c: *mut f64,
+    ld: usize,
+    add: bool,
 ) {
     let mut acc = [[_mm256_setzero_pd(); 2]; ROWS];
     let mut a = a;
@@ -49,7 +56,15 @@ unsafe fn tile<const ROWS: usize>(
 #[inline]
 #[target_feature(enable = "avx2,fma")]
 unsafe fn tile_rows(
-    rows: usize, k: usize, a: *const f64, rs: isize, cs: isize, b: *const f64, c: *mut f64, ld: usize, add: bool,
+    rows: usize,
+    k: usize,
+    a: *const f64,
+    rs: isize,
+    cs: isize,
+    b: *const f64,
+    c: *mut f64,
+    ld: usize,
+    add: bool,
 ) {
     match rows {
         6 => tile::<6>(k, a, rs, cs, b, c, ld, add),
@@ -69,8 +84,18 @@ unsafe fn tile_rows(
 /// must not overlap `a` or `b`.
 #[target_feature(enable = "avx2,fma")]
 pub(crate) unsafe fn product(
-    m: usize, k: usize, n: usize, a: *const f64, rsa: isize, csa: isize, b: *const f64, rsb: isize, csb: isize,
-    c: *mut f64, ld: usize, add: bool,
+    m: usize,
+    k: usize,
+    n: usize,
+    a: *const f64,
+    rsa: isize,
+    csa: isize,
+    b: *const f64,
+    rsb: isize,
+    csb: isize,
+    c: *mut f64,
+    ld: usize,
+    add: bool,
 ) {
     PACKED.with(|buffer| {
         let mut packed = buffer.borrow_mut();

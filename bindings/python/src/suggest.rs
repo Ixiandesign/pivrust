@@ -8,9 +8,9 @@ use pyo3::exceptions::{PyNotImplementedError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 
-use pivrust::numerics::real::Real;
-use pivrust::post::vectors;
-use pivrust::wofv::{correlation, suggest};
+use ::pivrust::numerics::real::Real;
+use ::pivrust::post::vectors;
+use ::pivrust::wofv::{correlation, suggest};
 
 type Matrix<'py, T> = Bound<'py, PyArray2<T>>;
 
@@ -43,14 +43,22 @@ fn suggest_disk(py: Python<'_>, radius: usize) -> PyResult<Matrix<'_, f64>> {
 type Found<'py> = (Bound<'py, PyArray1<f32>>, Bound<'py, PyArray1<f32>>, Matrix<'py, f32>, Matrix<'py, f32>);
 
 fn correlate<'py, T: Real + Element>(
-    py: Python<'py>, first: &PyReadonlyArray2<'py, T>, second: &PyReadonlyArray2<'py, T>, window: i64, step: i64, refine: Option<f64>, repeat: bool,
+    py: Python<'py>,
+    first: &PyReadonlyArray2<'py, T>,
+    second: &PyReadonlyArray2<'py, T>,
+    window: i64,
+    step: i64,
+    refine: Option<f64>,
+    repeat: bool,
 ) -> PyResult<Found<'py>> {
     let (rows, cols) = (first.shape()[0], first.shape()[1]);
     if second.shape()[0] != rows || second.shape()[1] != cols {
         return Err(PyValueError::new_err("the two images must have the same shape"));
     }
     let (a, b) = (flat(first)?, flat(second)?);
-    let found = py.detach(|| correlation::cross_correlate(a, b, rows, cols, window, step, refine, repeat)).map_err(value_error)?;
+    let found = py
+        .detach(|| correlation::cross_correlate(a, b, rows, cols, window, step, refine, repeat))
+        .map_err(value_error)?;
     Ok((
         PyArray1::from_vec(py, found.x),
         PyArray1::from_vec(py, found.y),
@@ -65,7 +73,13 @@ fn correlate<'py, T: Real + Element>(
 #[pyfunction]
 #[pyo3(signature = (first, second, window, step, refine=None, repeat=false))]
 fn suggest_cross_correlate<'py>(
-    py: Python<'py>, first: &Bound<'py, PyAny>, second: &Bound<'py, PyAny>, window: i64, step: i64, refine: Option<f64>, repeat: bool,
+    py: Python<'py>,
+    first: &Bound<'py, PyAny>,
+    second: &Bound<'py, PyAny>,
+    window: i64,
+    step: i64,
+    refine: Option<f64>,
+    repeat: bool,
 ) -> PyResult<Found<'py>> {
     if repeat {
         let (a, b) = (first.extract::<PyReadonlyArray2<f64>>()?, second.extract::<PyReadonlyArray2<f64>>()?);
@@ -78,7 +92,11 @@ fn suggest_cross_correlate<'py>(
 
 /// `fill_holes(field, method)` of a double precision field.
 #[pyfunction]
-fn suggest_fill_holes<'py>(py: Python<'py>, field: PyReadonlyArray2<'py, f64>, method: i64) -> PyResult<Matrix<'py, f64>> {
+fn suggest_fill_holes<'py>(
+    py: Python<'py>,
+    field: PyReadonlyArray2<'py, f64>,
+    method: i64,
+) -> PyResult<Matrix<'py, f64>> {
     let (rows, cols) = (field.shape()[0], field.shape()[1]);
     let data = flat(&field)?;
     let filled = py.detach(|| vectors::fill_holes(data, rows, cols, method)).map_err(value_error)?;
@@ -104,7 +122,10 @@ fn suggest_median3<'py>(py: Python<'py>, field: &Bound<'py, PyAny>) -> PyResult<
 /// `validate_vectors(u, v, std_limit=...)` of single precision fields.
 #[pyfunction]
 fn suggest_validate_vectors<'py>(
-    py: Python<'py>, u: PyReadonlyArray2<'py, f32>, v: PyReadonlyArray2<'py, f32>, std_limit: f64,
+    py: Python<'py>,
+    u: PyReadonlyArray2<'py, f32>,
+    v: PyReadonlyArray2<'py, f32>,
+    std_limit: f64,
 ) -> PyResult<(Matrix<'py, f32>, Matrix<'py, f32>)> {
     let (rows, cols) = (u.shape()[0], u.shape()[1]);
     if v.shape()[0] != rows || v.shape()[1] != cols {
@@ -134,7 +155,11 @@ fn suggest_preprocess<'py>(py: Python<'py>, image: PyReadonlyArray2<'py, u8>) ->
 
 /// `window_size(first, second)` of two preprocessed 8-bit images: `(from_motion, from_particles, window)`.
 #[pyfunction]
-fn suggest_window_size<'py>(py: Python<'py>, first: PyReadonlyArray2<'py, u8>, second: PyReadonlyArray2<'py, u8>) -> PyResult<(f64, f64, f64)> {
+fn suggest_window_size<'py>(
+    py: Python<'py>,
+    first: PyReadonlyArray2<'py, u8>,
+    second: PyReadonlyArray2<'py, u8>,
+) -> PyResult<(f64, f64, f64)> {
     let (rows, cols) = (first.shape()[0], first.shape()[1]);
     if second.shape()[0] != rows || second.shape()[1] != cols {
         return Err(PyValueError::new_err("the two images must have the same shape"));
@@ -149,8 +174,13 @@ fn suggest_window_size<'py>(py: Python<'py>, first: PyReadonlyArray2<'py, u8>, s
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 fn suggest_prediction_terms<'py>(
-    py: Python<'py>, x0: PyReadonlyArray1<'py, f64>, y0: PyReadonlyArray1<'py, f64>, u: PyReadonlyArray2<'py, f64>, v: PyReadonlyArray2<'py, f64>,
-    first: PyReadonlyArray2<'py, f64>, second: PyReadonlyArray2<'py, f64>,
+    py: Python<'py>,
+    x0: PyReadonlyArray1<'py, f64>,
+    y0: PyReadonlyArray1<'py, f64>,
+    u: PyReadonlyArray2<'py, f64>,
+    v: PyReadonlyArray2<'py, f64>,
+    first: PyReadonlyArray2<'py, f64>,
+    second: PyReadonlyArray2<'py, f64>,
 ) -> PyResult<(f64, f64)> {
     let (rows, cols) = (u.shape()[0], u.shape()[1]);
     if v.shape()[0] != rows || v.shape()[1] != cols {
@@ -166,7 +196,11 @@ fn suggest_prediction_terms<'py>(
 
 /// `suggest(first, second, square)` for two 8-bit squares (`side x side`) already cut from the frames: `(eta, patch)`.
 #[pyfunction]
-fn suggest_suggest<'py>(py: Python<'py>, first: PyReadonlyArray2<'py, u8>, second: PyReadonlyArray2<'py, u8>) -> PyResult<(i64, i64)> {
+fn suggest_suggest<'py>(
+    py: Python<'py>,
+    first: PyReadonlyArray2<'py, u8>,
+    second: PyReadonlyArray2<'py, u8>,
+) -> PyResult<(i64, i64)> {
     let side = first.shape()[0];
     if first.shape()[1] != side || second.shape()[0] != side || second.shape()[1] != side {
         return Err(PyValueError::new_err("the squares must be square and of one size"));

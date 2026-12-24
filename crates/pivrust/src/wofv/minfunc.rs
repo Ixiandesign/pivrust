@@ -48,7 +48,8 @@ fn max_abs(values: impl Iterator<Item = f64>) -> f64 {
 /// `polyinterp.m` for two points with values and slopes: the minimizer of the cubic through them, kept between `lower`
 /// and `upper`; the middle of the bounds when the cubic has no minimum.
 pub fn poly_interp_cubic(x1: f64, f1: f64, g1: f64, x2: f64, f2: f64, g2: f64, lower: f64, upper: f64) -> f64 {
-    let ((xl, fl, gl), (xh, fh, gh)) = if x1 <= x2 { ((x1, f1, g1), (x2, f2, g2)) } else { ((x2, f2, g2), (x1, f1, g1)) };
+    let ((xl, fl, gl), (xh, fh, gh)) =
+        if x1 <= x2 { ((x1, f1, g1), (x2, f2, g2)) } else { ((x2, f2, g2), (x1, f1, g1)) };
     let d1 = gl + gh - 3.0 * (fl - fh) / (xl - xh);
     let root = d1 * d1 - gl * gh;
     if root < 0.0 || root.is_nan() {
@@ -89,7 +90,15 @@ fn poly_interp_quadratic(f: f64, gtd: f64, t: f64, f_new: f64) -> f64 {
 /// `ArmijoBacktrack.m` with `LS_interp` 2 and `LS_multi` 0. Returns step, new point, value, gradient, evaluations.
 #[allow(clippy::too_many_arguments)]
 fn armijo_backtrack<F>(
-    function: &mut F, x: &[f64], mut t: f64, d: &[f64], f: f64, g: &[f64], gtd: f64, c1: f64, prog_tol: f64,
+    function: &mut F,
+    x: &[f64],
+    mut t: f64,
+    d: &[f64],
+    f: f64,
+    g: &[f64],
+    gtd: f64,
+    c1: f64,
+    prog_tol: f64,
 ) -> (f64, Vec<f64>, f64, Vec<f64>, usize)
 where
     F: FnMut(&[f64], &mut [f64]) -> f64,
@@ -145,7 +154,14 @@ struct History {
 
 impl History {
     fn new(size: usize, corrections: usize) -> Self {
-        Self { s: vec![vec![0.0; size]; corrections], y: vec![vec![0.0; size]; corrections], ys: vec![0.0; corrections], start: 1, end: 0, hdiag: 1.0 }
+        Self {
+            s: vec![vec![0.0; size]; corrections],
+            y: vec![vec![0.0; size]; corrections],
+            ys: vec![0.0; corrections],
+            start: 1,
+            end: 0,
+            hdiag: 1.0,
+        }
     }
 
     fn add(&mut self, y: &[f64], s: &[f64]) {
@@ -200,14 +216,23 @@ where
     F: FnMut(&[f64], &mut [f64]) -> f64,
 {
     let n = x0.len();
-    let (max_iter, max_evals, prog_tol, opt_tol) = (options.max_iter, options.max_fun_evals, options.prog_tol, options.opt_tol);
+    let (max_iter, max_evals, prog_tol, opt_tol) =
+        (options.max_iter, options.max_fun_evals, options.prog_tol, options.opt_tol);
     let mut x = x0.to_vec();
     let mut g = vec![0.0; n];
     let mut f = function(&x, &mut g);
     let mut func_evals = 1usize;
     let (mut fval, mut counts) = (vec![f], vec![func_evals]);
     if max_abs(g.iter().copied()) <= opt_tol {
-        return Ok(MinResult { x, f, iterations: 0, func_count: 1, message: "Optimality Condition below optTol", fval, func_count_trace: counts });
+        return Ok(MinResult {
+            x,
+            f,
+            iterations: 0,
+            func_count: 1,
+            message: "Optimality Condition below optTol",
+            fval,
+            func_count_trace: counts,
+        });
     }
     let mut history = History::new(n, options.corrections);
     let (mut t, mut d, mut g_old) = (1.0, vec![0.0; n], g.clone());
@@ -239,7 +264,8 @@ where
             1.0
         };
         let f_old = f;
-        let (t_new, x_new, f_new, g_new, evaluations) = armijo_backtrack(function, &x, t, &d, f, &g, gtd, options.c1, prog_tol);
+        let (t_new, x_new, f_new, g_new, evaluations) =
+            armijo_backtrack(function, &x, t, &d, f, &g, gtd, options.c1, prog_tol);
         t = t_new;
         x = x_new;
         f = f_new;
@@ -290,7 +316,12 @@ mod tests {
     #[test]
     fn minimizes_rosenbrock_to_its_optimum() {
         let mut f = rosen;
-        let result = minfunc(&mut f, &[-1.2, 1.0, -0.5, 0.8], &Options { max_iter: 500, max_fun_evals: 2000, ..Options::default() }).unwrap();
+        let result = minfunc(
+            &mut f,
+            &[-1.2, 1.0, -0.5, 0.8],
+            &Options { max_iter: 500, max_fun_evals: 2000, ..Options::default() },
+        )
+        .unwrap();
         assert!(result.f < 1e-4, "{result:?}"); // progTol 1e-5 stops it near, not at, the optimum
         assert!(result.x.iter().all(|v| (v - 1.0).abs() < 1e-2), "{:?}", result.x);
         assert_eq!(result.func_count_trace.len(), result.fval.len());

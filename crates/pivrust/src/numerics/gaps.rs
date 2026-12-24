@@ -48,7 +48,8 @@ pub fn straighten(values: &[f64], columns: usize, wanted: &[usize]) -> Vec<f64> 
             (column >= 1 && column + 1 < columns).then(|| [k - 1, k, k + 1]),
             (row >= 1 && row + 1 < rows).then(|| [k - columns, k, k + columns]),
         ] {
-            if let Some(t) = triple.filter(|t| t.iter().all(|&i| known(i)) && t.iter().any(|&i| place[i] != usize::MAX)) {
+            if let Some(t) = triple.filter(|t| t.iter().all(|&i| known(i)) && t.iter().any(|&i| place[i] != usize::MAX))
+            {
                 triples.push(t);
             }
         }
@@ -63,7 +64,15 @@ pub fn straighten(values: &[f64], columns: usize, wanted: &[usize]) -> Vec<f64> 
     let apply = |x: &[f64], fixed: bool| -> Vec<f64> {
         let mut out = vec![0.0; x.len()];
         for t in &triples {
-            let value = |i: usize| if place[i] != usize::MAX { x[place[i]] } else if fixed { values[i] } else { 0.0 };
+            let value = |i: usize| {
+                if place[i] != usize::MAX {
+                    x[place[i]]
+                } else if fixed {
+                    values[i]
+                } else {
+                    0.0
+                }
+            };
             let bend = value(t[0]) - 2.0 * value(t[1]) + value(t[2]);
             for (&i, w) in t.iter().zip([1.0, -2.0, 1.0]) {
                 if place[i] != usize::MAX {

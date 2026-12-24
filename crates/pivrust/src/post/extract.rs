@@ -73,7 +73,8 @@ pub fn compute_equivalent_ellipse(xv: &[f64], yv: &[f64]) -> (f64, f64, f64, f64
         let mean = |a: &[f64]| pairwise_sum(a) / a.len() as f64;
         return (0.0, 0.0, 0.0, mean(xv), mean(yv));
     }
-    let weighted = |f: &dyn Fn(usize) -> f64| -> f64 { pairwise_sum(&(0..n).map(|i| f(i) * ct[i]).collect::<Vec<_>>()) };
+    let weighted =
+        |f: &dyn Fn(usize) -> f64| -> f64 { pairwise_sum(&(0..n).map(|i| f(i) * ct[i]).collect::<Vec<_>>()) };
     let cx = weighted(&|i| xv[i] + xn[i]) / (6.0 * area_signed);
     let cy = weighted(&|i| yv[i] + yn[i]) / (6.0 * area_signed);
     let iyy = weighted(&|i| xv[i] * xv[i] + xv[i] * xn[i] + xn[i] * xn[i]) / 12.0;
@@ -97,7 +98,15 @@ fn keys_weights(t: f64) -> [f64; 4] {
 
 /// `_bicubic_interp2`: Keys' bicubic convolution (a = -0.5) of a `rows x cols` field on the axes `x_axis`, `y_axis`;
 /// NaN outside the grid.
-pub fn bicubic_interp2(field: &[f64], rows: usize, cols: usize, x_axis: &[f64], y_axis: &[f64], xq: &[f64], yq: &[f64]) -> Vec<f64> {
+pub fn bicubic_interp2(
+    field: &[f64],
+    rows: usize,
+    cols: usize,
+    x_axis: &[f64],
+    y_axis: &[f64],
+    xq: &[f64],
+    yq: &[f64],
+) -> Vec<f64> {
     let (x0, x1) = (x_axis[0], x_axis[x_axis.len() - 1]);
     let (y0, y1) = (y_axis[0], y_axis[y_axis.len() - 1]);
     let dx = (x1 - x0) / (cols.saturating_sub(1)).max(1) as f64;
@@ -107,7 +116,12 @@ pub fn bicubic_interp2(field: &[f64], rows: usize, cols: usize, x_axis: &[f64], 
         .map(|(&xv, &yv)| {
             let fx = (xv - x0) / dx;
             let fy = (yv - y0) / dy;
-            let in_bounds = fx >= 0.0 && fx <= (cols - 1) as f64 && fy >= 0.0 && fy <= (rows - 1) as f64 && fx.is_finite() && fy.is_finite();
+            let in_bounds = fx >= 0.0
+                && fx <= (cols - 1) as f64
+                && fy >= 0.0
+                && fy <= (rows - 1) as f64
+                && fx.is_finite()
+                && fy.is_finite();
             if !in_bounds {
                 return f64::NAN;
             }
@@ -135,13 +149,21 @@ pub fn bicubic_interp2(field: &[f64], rows: usize, cols: usize, x_axis: &[f64], 
 /// `sample_polyline_bicubic`: (x, y, values, distance in metres) along the polyline.
 #[allow(clippy::too_many_arguments)]
 pub fn sample_polyline_bicubic(
-    field: &[f64], rows: usize, cols: usize, x_axis: &[f64], y_axis: &[f64], poly_x: &[f64], poly_y: &[f64], n_points: Option<usize>,
+    field: &[f64],
+    rows: usize,
+    cols: usize,
+    x_axis: &[f64],
+    y_axis: &[f64],
+    poly_x: &[f64],
+    poly_y: &[f64],
+    n_points: Option<usize>,
     pixel_size_m: f64,
 ) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>), String> {
     if poly_x.len() < 2 {
         return Err("Polyline must have at least 2 vertices.".into());
     }
-    let seg_len: Vec<f64> = poly_x.windows(2).zip(poly_y.windows(2)).map(|(x, y)| (x[1] - x[0]).hypot(y[1] - y[0])).collect();
+    let seg_len: Vec<f64> =
+        poly_x.windows(2).zip(poly_y.windows(2)).map(|(x, y)| (x[1] - x[0]).hypot(y[1] - y[0])).collect();
     let mut arc = vec![0.0];
     let mut running = 0.0;
     for &s in &seg_len {
@@ -156,7 +178,8 @@ pub fn sample_polyline_bicubic(
     let (cx, cy, dist_px) = if total_len == 0.0 {
         (vec![poly_x[0]; n_points], vec![poly_y[0]; n_points], vec![0.0; n_points])
     } else {
-        let keep: Vec<usize> = std::iter::once(0).chain((0..seg_len.len()).filter(|&i| seg_len[i] > 0.0).map(|i| i + 1)).collect();
+        let keep: Vec<usize> =
+            std::iter::once(0).chain((0..seg_len.len()).filter(|&i| seg_len[i] > 0.0).map(|i| i + 1)).collect();
         let arc_u: Vec<f64> = keep.iter().map(|&i| arc[i]).collect();
         let px_u: Vec<f64> = keep.iter().map(|&i| poly_x[i]).collect();
         let py_u: Vec<f64> = keep.iter().map(|&i| poly_y[i]).collect();
@@ -177,14 +200,24 @@ type Path = Vec<[f64; 2]>;
 
 /// `_mmstream2_cell`: bilinear velocity in one cell and Heun's predictor-corrector, until the path leaves the cell.
 #[allow(clippy::too_many_arguments)]
-fn mmstream2_cell(xlim: [f64; 2], ylim: [f64; 2], ulim: [f64; 4], vlim: [f64; 4], x0: f64, y0: f64, xy0: [f64; 2], step: f64) -> (Path, i64, i64) {
+fn mmstream2_cell(
+    xlim: [f64; 2],
+    ylim: [f64; 2],
+    ulim: [f64; 4],
+    vlim: [f64; 4],
+    x0: f64,
+    y0: f64,
+    xy0: [f64; 2],
+    step: f64,
+) -> (Path, i64, i64) {
     let xymin = [xlim[0], ylim[0]];
     let xybox = [xlim[1] - xlim[0], ylim[1] - ylim[0]];
     // uv columns (Fortran-flattened corners): u00, u10, u01, u11 of the 2 x 2 block -> index = i + 2 j
     let uv = |ab: [f64; 2]| -> [f64; 2] {
         let mut out = [0.0; 2];
         for (c, comp) in [ulim, vlim].iter().enumerate() {
-            out[c] = (1.0 - ab[0]) * ((1.0 - ab[1]) * comp[0] + ab[1] * comp[1]) + ab[0] * ((1.0 - ab[1]) * comp[2] + ab[1] * comp[3]);
+            out[c] = (1.0 - ab[0]) * ((1.0 - ab[1]) * comp[0] + ab[1] * comp[1])
+                + ab[0] * ((1.0 - ab[1]) * comp[2] + ab[1] * comp[3]);
         }
         out
     };
@@ -225,7 +258,15 @@ fn mmstream2_cell(xlim: [f64; 2], ylim: [f64; 2], ulim: [f64; 4], vlim: [f64; 4]
         if k == n_max {
             break;
         }
-        let sign = |x: f64| -> i64 { if x > 0.0 { 1 } else if x < 0.0 { -1 } else { 0 } };
+        let sign = |x: f64| -> i64 {
+            if x > 0.0 {
+                1
+            } else if x < 0.0 {
+                -1
+            } else {
+                0
+            }
+        };
         jj = sign(xybox[0]) * (-((xy[k][0] < xlim[0]) as i64) + (xy[k][0] > xlim[1]) as i64);
         ii = sign(xybox[1]) * (-((xy[k][1] < ylim[0]) as i64) + (xy[k][1] > ylim[1]) as i64);
         if jj != 0 || ii != 0 {
@@ -239,7 +280,16 @@ fn mmstream2_cell(xlim: [f64; 2], ylim: [f64; 2], ulim: [f64; 4], vlim: [f64; 4]
 /// closed on itself.
 #[allow(clippy::too_many_arguments)]
 fn mmstream2_trace(
-    x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], sign: f64, mut ilim: [i64; 2], mut jlim: [i64; 2], mut x0: f64, mut y0: f64, step: f64,
+    x_vec: &[f64],
+    y_vec: &[f64],
+    u: &[f64],
+    v: &[f64],
+    sign: f64,
+    mut ilim: [i64; 2],
+    mut jlim: [i64; 2],
+    mut x0: f64,
+    mut y0: f64,
+    step: f64,
     max_steps: usize,
 ) -> (Path, bool) {
     let (nx, ny) = (x_vec.len() as i64, y_vec.len() as i64);
@@ -294,7 +344,16 @@ fn nearest_cell_limits(vec: &[f64], position: f64, index: usize) -> [i64; 2] {
 
 /// `integrate_mmstream2` for the starts `(x0, y0)`; `mark` is `s`, `e` or `o` (the first letter, lower case).
 #[allow(clippy::too_many_arguments)]
-pub fn integrate_mmstream2(x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], x0: &[f64], y0: &[f64], mark: char, step: f64) -> Result<Vec<Path>, String> {
+pub fn integrate_mmstream2(
+    x_vec: &[f64],
+    y_vec: &[f64],
+    u: &[f64],
+    v: &[f64],
+    x0: &[f64],
+    y0: &[f64],
+    mark: char,
+    step: f64,
+) -> Result<Vec<Path>, String> {
     if !matches!(mark, 's' | 'e' | 'o') {
         return Err("mark must be 'start', 'end', or 'on'".into());
     }
@@ -332,11 +391,13 @@ pub fn integrate_mmstream2(x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], x
                     path
                 }
                 _ => {
-                    let (forward, closed) = mmstream2_trace(x_vec, y_vec, u, v, 1.0, ilim, jlim, xi, yi, step, max_steps);
+                    let (forward, closed) =
+                        mmstream2_trace(x_vec, y_vec, u, v, 1.0, ilim, jlim, xi, yi, step, max_steps);
                     if closed {
                         forward
                     } else {
-                        let (backward, _) = mmstream2_trace(x_vec, y_vec, u, v, -1.0, ilim, jlim, xi, yi, step, max_steps);
+                        let (backward, _) =
+                            mmstream2_trace(x_vec, y_vec, u, v, -1.0, ilim, jlim, xi, yi, step, max_steps);
                         if backward.len() > 1 {
                             let mut path: Path = backward[1..].iter().rev().copied().collect();
                             path.extend(forward);
@@ -356,7 +417,17 @@ pub fn integrate_mmstream2(x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], x
 
 /// One forward-Euler streamline of `sign * (u, v)` from `(x0, y0)` (MATLAB `stream2`).
 #[allow(clippy::too_many_arguments)]
-fn euler_trace(x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], sign: f64, x0: f64, y0: f64, step: f64, max_steps: usize) -> Path {
+fn euler_trace(
+    x_vec: &[f64],
+    y_vec: &[f64],
+    u: &[f64],
+    v: &[f64],
+    sign: f64,
+    x0: f64,
+    y0: f64,
+    step: f64,
+    max_steps: usize,
+) -> Path {
     let (rows, cols) = (y_vec.len(), x_vec.len());
     let (x_min, x_max) = (x_vec[0], x_vec[cols - 1]);
     let (y_min, y_max) = (y_vec[0], y_vec[rows - 1]);
@@ -375,8 +446,10 @@ fn euler_trace(x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], sign: f64, x0
         let tx = fx - ix as f64;
         let ty = fy - iy as f64;
         let at = |a: &[f64], i: usize, j: usize| sign * a[i * cols + j];
-        let ui = (1.0 - ty) * ((1.0 - tx) * at(u, iy, ix) + tx * at(u, iy, ix + 1)) + ty * ((1.0 - tx) * at(u, iy + 1, ix) + tx * at(u, iy + 1, ix + 1));
-        let vi = (1.0 - ty) * ((1.0 - tx) * at(v, iy, ix) + tx * at(v, iy, ix + 1)) + ty * ((1.0 - tx) * at(v, iy + 1, ix) + tx * at(v, iy + 1, ix + 1));
+        let ui = (1.0 - ty) * ((1.0 - tx) * at(u, iy, ix) + tx * at(u, iy, ix + 1))
+            + ty * ((1.0 - tx) * at(u, iy + 1, ix) + tx * at(u, iy + 1, ix + 1));
+        let vi = (1.0 - ty) * ((1.0 - tx) * at(v, iy, ix) + tx * at(v, iy, ix + 1))
+            + ty * ((1.0 - tx) * at(v, iy + 1, ix) + tx * at(v, iy + 1, ix + 1));
         if !(ui.is_finite() && vi.is_finite() && (ui.abs() > 0.0 || vi.abs() > 0.0)) {
             break;
         }
@@ -396,7 +469,15 @@ fn euler_trace(x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], sign: f64, x0
 /// `integrate_stream2`: forward-Euler streamlines, optionally traced backwards too and joined.
 #[allow(clippy::too_many_arguments)]
 pub fn integrate_stream2(
-    x_vec: &[f64], y_vec: &[f64], u: &[f64], v: &[f64], x0: &[f64], y0: &[f64], bidirectional: bool, step: f64, max_steps: usize,
+    x_vec: &[f64],
+    y_vec: &[f64],
+    u: &[f64],
+    v: &[f64],
+    x0: &[f64],
+    y0: &[f64],
+    bidirectional: bool,
+    step: f64,
+    max_steps: usize,
 ) -> Vec<Path> {
     x0.par_iter()
         .zip(y0.par_iter())
@@ -438,7 +519,8 @@ pub fn trim_streamline(xy: &[[f64; 2]], left_pct: f64, right_pct: f64, max_verti
         let arc = arc_of(&pts);
         let length = *arc.last().unwrap();
         if length > 0.0 {
-            let keep: Vec<usize> = (0..pts.len()).filter(|&i| arc[i] >= lf * length && arc[i] <= (1.0 - rf) * length).collect();
+            let keep: Vec<usize> =
+                (0..pts.len()).filter(|&i| arc[i] >= lf * length && arc[i] <= (1.0 - rf) * length).collect();
             if keep.len() >= 2 {
                 pts = keep.iter().map(|&i| pts[i]).collect();
             }

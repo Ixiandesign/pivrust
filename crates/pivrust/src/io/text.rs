@@ -18,7 +18,9 @@ fn name(status: Status) -> &'static str {
 }
 
 fn status(name: &str) -> Option<Status> {
-    [Status::Valid, Status::SecondPeak, Status::Replaced, Status::Rejected, Status::Masked].into_iter().find(|s| self::name(*s) == name)
+    [Status::Valid, Status::SecondPeak, Status::Replaced, Status::Rejected, Status::Masked]
+        .into_iter()
+        .find(|s| self::name(*s) == name)
 }
 
 /// Rust writes the shortest text that reads back as the same number.
@@ -90,7 +92,9 @@ pub(super) fn read_csv(content: &str) -> Result<VectorField, String> {
     if size == 0 || size > 4 * rows.len() + 16 {
         return Err("the points do not lie on a regular grid".into());
     }
-    let index = |axis: &[f64]| axis.iter().enumerate().map(|(k, v)| (v.to_bits(), k)).collect::<std::collections::HashMap<u64, usize>>();
+    let index = |axis: &[f64]| {
+        axis.iter().enumerate().map(|(k, v)| (v.to_bits(), k)).collect::<std::collections::HashMap<u64, usize>>()
+    };
     let (columns, lines) = (index(&x), index(&y));
     let width = x.len();
     let empty = vec![f64::NAN; size];
@@ -110,7 +114,8 @@ pub(super) fn read_csv(content: &str) -> Result<VectorField, String> {
         let present = !(field.u[k] + field.v[k]).is_nan();
         let stated = kind.and_then(|k| row.get(k)).and_then(|s| status(s));
         field.status[k] = stated.unwrap_or(if present { Status::Valid } else { Status::Rejected });
-        let slim = |k: Option<usize>| k.and_then(|k| row.get(k)).and_then(|p| p.parse::<f32>().ok()).unwrap_or(f32::NAN);
+        let slim =
+            |k: Option<usize>| k.and_then(|k| row.get(k)).and_then(|p| p.parse::<f32>().ok()).unwrap_or(f32::NAN);
         (field.correlation[k], field.peak_ratio[k]) = (slim(correlation), slim(ratio));
         if let Some((u, v)) = uncertainty {
             (field.uncertainty_u[k], field.uncertainty_v[k]) = (slim(Some(u)), slim(Some(v)));
@@ -127,7 +132,8 @@ pub(super) fn read_csv(content: &str) -> Result<VectorField, String> {
 }
 
 pub(super) fn tecplot(field: &VectorField, table: &Table) -> Vec<u8> {
-    let label = |name: &str, unit: &str| if unit.is_empty() { format!("\"{name}\"") } else { format!("\"{name} [{unit}]\"") };
+    let label =
+        |name: &str, unit: &str| if unit.is_empty() { format!("\"{name}\"") } else { format!("\"{name} [{unit}]\"") };
     let mut names = vec![label("x", &field.units.length), label("y", &field.units.length)];
     names.extend(table.columns.iter().map(|(name, unit, _)| label(name, unit)));
     let mut out = format!(
@@ -149,7 +155,8 @@ pub(super) fn tecplot(field: &VectorField, table: &Table) -> Vec<u8> {
 /// JSON knows no `NaN`; missing values are `null`.
 pub(super) fn json(field: &VectorField, extra: &[Column]) -> Vec<u8> {
     let mut value = serde_json::to_value(field).expect("a field can be serialised");
-    let more: serde_json::Map<String, serde_json::Value> = extra.iter().map(|c| (c.name.to_string(), serde_json::json!(c.values))).collect();
+    let more: serde_json::Map<String, serde_json::Value> =
+        extra.iter().map(|c| (c.name.to_string(), serde_json::json!(c.values))).collect();
     if !more.is_empty() {
         value["derived"] = more.into();
     }
@@ -175,9 +182,15 @@ pub(super) fn read_json(content: &str) -> Result<VectorField, String> {
     let slim = |v: Vec<Option<f32>>| v.into_iter().map(|x| x.unwrap_or(f32::NAN)).collect::<Vec<f32>>();
     let mut field = VectorField::new(raw.x, raw.y, wide(raw.u), wide(raw.v)).map_err(|e| e.to_string())?;
     let size = field.len();
-    let (correlation, ratio, eu, ev) = (slim(raw.correlation), slim(raw.peak_ratio), slim(raw.uncertainty_u), slim(raw.uncertainty_v));
+    let (correlation, ratio, eu, ev) =
+        (slim(raw.correlation), slim(raw.peak_ratio), slim(raw.uncertainty_u), slim(raw.uncertainty_v));
     let fits = |n: usize| n == size || n == 0;
-    if raw.status.len() != size || correlation.len() != size || ratio.len() != size || !fits(eu.len()) || eu.len() != ev.len() {
+    if raw.status.len() != size
+        || correlation.len() != size
+        || ratio.len() != size
+        || !fits(eu.len())
+        || eu.len() != ev.len()
+    {
         return Err("the arrays differ in length".into());
     }
     (field.status, field.correlation, field.peak_ratio) = (raw.status, correlation, ratio);

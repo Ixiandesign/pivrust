@@ -7,13 +7,13 @@
 
 use crate::numerics::filters::{binary_dilation_cross, median_filter_reflect};
 use crate::numerics::linalg::{gemm, MatRef};
-use crate::numerics::sum::{dot, trapezoid2};
 use crate::numerics::simd::vectorized;
+use crate::numerics::sum::{dot, trapezoid2};
 
 use crate::wofv::image::{generate_pyramid, resize_bilinear, Evaluator, SplineImage};
 use crate::wofv::matrices::{self, Matrices};
-use std::cell::RefCell;
 use crate::wofv::minfunc::{minfunc, MinResult, Options};
+use std::cell::RefCell;
 
 pub const SIGMA: f64 = 2.0;
 
@@ -45,7 +45,7 @@ pub fn nuttall(length: usize) -> Vec<f64> {
     }
     let mut window = vec![w[0]; 16];
     window.extend(&w);
-    window.extend(std::iter::repeat(*w.last().unwrap()).take(16));
+    window.extend(std::iter::repeat_n(*w.last().unwrap(), 16));
     window
 }
 
@@ -181,8 +181,10 @@ vectorized! {
 
 /// `Reg.m` 'visc' terms: (coefficient, left matrix, theta channel, right matrix), matrices as indices into `N0..N4`.
 /// `first = (16 N4 t1 N0' + 25 N2 t1 N2' + 9 N0 t1 N4' + 8 N1 t2 N3' + 6 N3 t2 N1') / 9`, and `second` likewise.
-const FIRST: [(f64, usize, usize, usize); 5] = [(16.0, 4, 0, 0), (25.0, 2, 0, 2), (9.0, 0, 0, 4), (8.0, 1, 1, 3), (6.0, 3, 1, 1)];
-const SECOND: [(f64, usize, usize, usize); 5] = [(16.0, 0, 1, 4), (25.0, 2, 1, 2), (9.0, 4, 1, 0), (8.0, 3, 0, 1), (6.0, 1, 0, 3)];
+const FIRST: [(f64, usize, usize, usize); 5] =
+    [(16.0, 4, 0, 0), (25.0, 2, 0, 2), (9.0, 0, 0, 4), (8.0, 1, 1, 3), (6.0, 3, 1, 1)];
+const SECOND: [(f64, usize, usize, usize); 5] =
+    [(16.0, 0, 1, 4), (25.0, 2, 1, 2), (9.0, 4, 1, 0), (8.0, 3, 0, 1), (6.0, 1, 0, 3)];
 
 /// The objective of one pyramid level: value and gradient of the data term plus regularization for the wavelet
 /// coefficients of scale `scale` (`2^scale x 2^scale x 2`, flattened column-major).
@@ -202,8 +204,15 @@ pub struct Objective<'a> {
 impl<'a> Objective<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        n: usize, scale: usize, eta: f64, matrices: &'a Matrices, image0: &'a SplineImage, image1: &'a SplineImage,
-        mask: &'a [f64], vartheta: &'a [f64], mode: Evaluator,
+        n: usize,
+        scale: usize,
+        eta: f64,
+        matrices: &'a Matrices,
+        image0: &'a SplineImage,
+        image1: &'a SplineImage,
+        mask: &'a [f64],
+        vartheta: &'a [f64],
+        mode: Evaluator,
     ) -> Self {
         let w = 1usize << scale;
         assert!(w <= n && matrices.n == n && mask.len() == n * n && vartheta.len() == n * n);
@@ -262,7 +271,14 @@ impl<'a> Objective<'a> {
                 let theta_c = MatRef::col_major(&theta[channel * ww..(channel + 1) * ww], w, w);
                 gemm(1.0, scaled, theta_c, 0.0, &mut ws.tmp_ww, w);
                 let right_block = MatRef::new(&m.ni[right], n, n).block(0, 0, w, w).t();
-                gemm(1.0, MatRef::new(&ws.tmp_ww, w, w), right_block, if q == 0 { 0.0 } else { 1.0 }, &mut ws.regularization[which], w);
+                gemm(
+                    1.0,
+                    MatRef::new(&ws.tmp_ww, w, w),
+                    right_block,
+                    if q == 0 { 0.0 } else { 1.0 },
+                    &mut ws.regularization[which],
+                    w,
+                );
             }
             ws.regularization[which].iter_mut().for_each(|v| *v /= 9.0);
         }
@@ -346,8 +362,16 @@ pub struct PatchResult {
 /// are left unmasked and continued under the mask from outside it instead.
 #[allow(clippy::too_many_arguments)]
 pub fn solve_patch(
-    i0: &[f64], i1: &[f64], eta: f64, vartheta: &[f64], mask: &[f64], size: usize, levels: usize,
-    median: Option<(usize, usize)>, fill: bool, mode: Evaluator,
+    i0: &[f64],
+    i1: &[f64],
+    eta: f64,
+    vartheta: &[f64],
+    mask: &[f64],
+    size: usize,
+    levels: usize,
+    median: Option<(usize, usize)>,
+    fill: bool,
+    mode: Evaluator,
 ) -> Result<PatchResult, String> {
     let pyramids = [i0, i1, mask, vartheta]
         .iter()
@@ -359,16 +383,16 @@ pub fn solve_patch(
     let mut minimization: Option<MinResult> = None;
     let mut last_level: Option<(SplineImage, SplineImage, usize)> = None;
     for level in (1..=levels).rev() {
-        let (image0, image1, level_mask, level_vartheta) = (
-            &pyramids[0][level - 1], &pyramids[1][level - 1], &pyramids[2][level - 1], &pyramids[3][level - 1],
-        );
+        let (image0, image1, level_mask, level_vartheta) =
+            (&pyramids[0][level - 1], &pyramids[1][level - 1], &pyramids[2][level - 1], &pyramids[3][level - 1]);
         let n = image0.rows;
         let m = matrices::get(n)?;
         let s0 = SplineImage::for_mode(mode, &image0.data, n, n)?;
         let s1 = SplineImage::for_mode(mode, &image1.data, n, n)?;
         let start: Vec<Vec<f64>> = (0..2)
             .map(|k| {
-                resize_bilinear(&velocity[k], vsize, vsize, n, n).map(|v| v.into_iter().map(|x| (x * n as f64) / vsize as f64).collect())
+                resize_bilinear(&velocity[k], vsize, vsize, n, n)
+                    .map(|v| v.into_iter().map(|x| (x * n as f64) / vsize as f64).collect())
             })
             .collect::<Result<_, _>>()?;
         let head_rows = 1usize << coarsest;
@@ -472,7 +496,7 @@ fn overlaps(count: usize, total: usize) -> Vec<f64> {
     for v in overlap.iter_mut().take(remainder) {
         *v += 1.0;
     }
-    let half = (count - 1 + 1) / 2; // ceil((count - 1) / 2)
+    let half = (count - 1).div_ceil(2); // ceil((count - 1) / 2)
     let first = upsample2(&overlap[..half]);
     let mut second = vec![0.0];
     second.extend(upsample2(&overlap[half - 1..]));
@@ -482,7 +506,7 @@ fn overlaps(count: usize, total: usize) -> Vec<f64> {
 }
 
 fn patch_count(length: usize, patch: usize) -> usize {
-    let mut count = (length + patch - 1) / patch;
+    let mut count = length.div_ceil(patch);
     let threshold = (0.15 * patch as f64).max(34.0);
     while count > 1 && ((count * patch - length) as f64 / (count - 1) as f64) < threshold {
         count += 1;
@@ -509,9 +533,20 @@ pub struct RunMainOutput {
 /// position inside the cropped region.
 #[allow(clippy::too_many_arguments)]
 pub fn run_main(
-    i0_org: &[f64], i1_org: &[f64], mask: &[bool], rows_total: usize, cols_total: usize, roirect: (usize, usize, usize, usize),
-    eta: f64, vartheta: &[f64], vartheta_cols: usize, median: Option<(usize, usize)>, pyramid_levels: usize, patch_size: usize,
-    fill: bool, mode: Evaluator,
+    i0_org: &[f64],
+    i1_org: &[f64],
+    mask: &[bool],
+    rows_total: usize,
+    cols_total: usize,
+    roirect: (usize, usize, usize, usize),
+    eta: f64,
+    vartheta: &[f64],
+    vartheta_cols: usize,
+    median: Option<(usize, usize)>,
+    pyramid_levels: usize,
+    patch_size: usize,
+    fill: bool,
+    mode: Evaluator,
 ) -> Result<RunMainOutput, String> {
     let patch = patch_size.min(2048);
     let (x0, y0, width, height) = roirect;
@@ -534,8 +569,10 @@ pub fn run_main(
         valid.extend(mask[start..start + width].iter().map(|&m| !m));
     }
     let typevector: Vec<f64> = valid.iter().map(|&v| if v { 1.0 } else { 0.0 }).collect();
-    let valid_rows: Vec<usize> = (0..height).filter(|&i| valid[i * width..(i + 1) * width].iter().any(|&v| v)).map(|i| i + 1).collect();
-    let valid_columns: Vec<usize> = (0..width).filter(|&j| (0..height).any(|i| valid[i * width + j])).map(|j| j + 1).collect();
+    let valid_rows: Vec<usize> =
+        (0..height).filter(|&i| valid[i * width..(i + 1) * width].iter().any(|&v| v)).map(|i| i + 1).collect();
+    let valid_columns: Vec<usize> =
+        (0..width).filter(|&j| (0..height).any(|i| valid[i * width + j])).map(|j| j + 1).collect();
     if valid_rows.is_empty() {
         return Err("The mask leaves no pixel to analyse".into());
     }
@@ -595,7 +632,9 @@ pub fn run_main(
     let threshold = (0.15 * patch as f64).max(34.0);
     for (total, count, axis) in [(total_x, count_x, "x"), (total_y, count_y, "y")] {
         if count > 1 && (total as f64 / (count - 1) as f64) < threshold {
-            warnings.push(format!("There may not be enough subdomains in the {axis}-direction. Artifacts from edges may be visible."));
+            warnings.push(format!(
+                "There may not be enough subdomains in the {axis}-direction. Artifacts from edges may be visible."
+            ));
         }
     }
     let overlap_x = overlaps(count_x, total_x as usize);

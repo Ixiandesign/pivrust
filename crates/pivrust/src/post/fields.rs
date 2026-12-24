@@ -102,7 +102,16 @@ pub struct Derived {
 /// smoothed if those were asked for. `u`, `v` are in px/frame.
 #[allow(clippy::too_many_arguments)]
 pub fn derived_fields(
-    u: &[f64], v: &[f64], rows: usize, cols: usize, fps: f64, pixel_size_m: f64, subtr_u: f64, subtr_v: f64, dx_px: f64, dy_px: f64,
+    u: &[f64],
+    v: &[f64],
+    rows: usize,
+    cols: usize,
+    fps: f64,
+    pixel_size_m: f64,
+    subtr_u: f64,
+    subtr_v: f64,
+    dx_px: f64,
+    dy_px: f64,
 ) -> Derived {
     let to_m_s = pixel_size_m * fps;
     let u_cal: Vec<f64> = u.iter().map(|&x| x * to_m_s - subtr_u).collect();
@@ -131,7 +140,8 @@ pub fn derived_fields(
         out.vorticity.push(du_dy[k] - dv_dx[k]);
         out.divergence.push(du_dx[k] + dv_dy[k]);
         let rotation = dv_dx[k] - du_dy[k];
-        out.q_criterion.push(0.5 * (0.5 * rotation * rotation - du_dx[k] * du_dx[k] - dv_dy[k] * dv_dy[k] - 2.0 * dxy * dxy));
+        out.q_criterion
+            .push(0.5 * (0.5 * rotation * rotation - du_dx[k] * du_dx[k] - dv_dy[k] * dv_dy[k] - 2.0 * dxy * dxy));
         out.speed.push(u_cal[k].hypot(v_cal[k]));
         out.angle_deg.push(v_cal[k].atan2(u_cal[k]).to_degrees());
     }
@@ -218,10 +228,20 @@ const BAND: usize = 16;
 /// does not depend on the number of threads.
 #[allow(clippy::too_many_arguments)]
 pub fn batch_derived_stats<T: Copy + Into<f64> + Sync>(
-    u_stack: &[T], v_stack: &[T], pairs: usize, rows: usize, cols: usize, fps: f64, pixel_size_m: f64, subtr_u: f64, subtr_v: f64,
-    dx_px: f64, dy_px: f64, at_least: Option<usize>,
+    u_stack: &[T],
+    v_stack: &[T],
+    pairs: usize,
+    rows: usize,
+    cols: usize,
+    fps: f64,
+    pixel_size_m: f64,
+    subtr_u: f64,
+    subtr_v: f64,
+    dx_px: f64,
+    dy_px: f64,
+    at_least: Option<usize>,
 ) -> BatchStats {
-    let at_least = at_least.unwrap_or((pairs + 1) / 2) as i64;
+    let at_least = at_least.unwrap_or(pairs.div_ceil(2)) as i64;
     let to_m_s = pixel_size_m * fps;
     let dx = dx_px * pixel_size_m;
     let dy = dy_px * pixel_size_m;
@@ -235,7 +255,8 @@ pub fn batch_derived_stats<T: Copy + Into<f64> + Sync>(
         let (mut u_run, mut v_run, mut s_run) = (Running::new(n), Running::new(n), Running::new(n));
         let (mut sr_run, mut strain_run, mut vort_run) = (Running::new(n), Running::new(n), Running::new(n));
         let (mut u_wide, mut v_wide) = (vec![0.0; wide], vec![0.0; wide]);
-        let (mut du_dy, mut du_dx, mut dv_dy, mut dv_dx) = (vec![0.0; wide], vec![0.0; wide], vec![0.0; wide], vec![0.0; wide]);
+        let (mut du_dy, mut du_dx, mut dv_dy, mut dv_dx) =
+            (vec![0.0; wide], vec![0.0; wide], vec![0.0; wide], vec![0.0; wide]);
         let (mut speed, mut sr, mut strain, mut vort) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![0.0; n]);
         for p in 0..pairs {
             let at = p * rows * cols + low * cols;
@@ -288,7 +309,9 @@ pub fn batch_derived_stats<T: Copy + Into<f64> + Sync>(
         let (sr_mean, sr_std) = finish(&sr_run, &grad_count, true);
         let (strain_mean, _) = finish(&strain_run, &grad_count, false);
         let (vort_mean, _) = finish(&vort_run, &grad_count, false);
-        let scale = |a: &[f64], offset: f64| -> Vec<f64> { a.iter().map(|&x| if to_m_s != 0.0 { (x + offset) / to_m_s } else { x }).collect() };
+        let scale = |a: &[f64], offset: f64| -> Vec<f64> {
+            a.iter().map(|&x| if to_m_s != 0.0 { (x + offset) / to_m_s } else { x }).collect()
+        };
         BatchStats {
             mean_u_px: scale(&mean_u, subtr_u),
             mean_v_px: scale(&mean_v, subtr_v),
@@ -321,8 +344,14 @@ pub fn batch_derived_stats<T: Copy + Into<f64> + Sync>(
 }
 
 /// `temporal_mean_stdev` / `temporal_tke`: (mean, variance) of one component over a stack, NaN below the coverage.
-pub fn temporal_statistics<T: Copy + Into<f64>>(stack: &[T], pairs: usize, size: usize, at_least: Option<usize>, ddof: i64) -> (Vec<f64>, Vec<f64>) {
-    let at_least = at_least.unwrap_or((pairs + 1) / 2) as i64;
+pub fn temporal_statistics<T: Copy + Into<f64>>(
+    stack: &[T],
+    pairs: usize,
+    size: usize,
+    at_least: Option<usize>,
+    ddof: i64,
+) -> (Vec<f64>, Vec<f64>) {
+    let at_least = at_least.unwrap_or(pairs.div_ceil(2)) as i64;
     let mut welford = Welford::new(size);
     let mut frame = vec![0.0f64; size];
     for p in 0..pairs {
@@ -347,7 +376,12 @@ mod tests {
     fn gradient_matches_numpy_rules() {
         // f(i, j) = 2 i + 3 j + i j on a 3 x 4 grid
         let (rows, cols) = (3, 4);
-        let a: Vec<f64> = (0..rows * cols).map(|k| { let (i, j) = ((k / cols) as f64, (k % cols) as f64); 2.0 * i + 3.0 * j + i * j }).collect();
+        let a: Vec<f64> = (0..rows * cols)
+            .map(|k| {
+                let (i, j) = ((k / cols) as f64, (k % cols) as f64);
+                2.0 * i + 3.0 * j + i * j
+            })
+            .collect();
         let (dy, dx) = gradient(&a, rows, cols, 1.0, 1.0);
         // d/dy = 2 + j everywhere (linear in i), d/dx = 3 + i
         for i in 0..rows {

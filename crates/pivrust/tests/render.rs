@@ -34,14 +34,26 @@ fn dense_fields_are_thinned() {
 
 #[test]
 fn a_quantity_brings_its_colours_and_unit() {
-    let svg = Plot { quantity: Some(Quantity::Vorticity), title: "a < b & c".into(), ..Plot::default() }.svg(&field(), None).unwrap();
-    assert!(svg.contains("vorticity [1/pair]") && svg.contains("a &lt; b &amp; c") && svg.contains("data:image/png;base64,"));
+    let svg = Plot { quantity: Some(Quantity::Vorticity), title: "a < b & c".into(), ..Plot::default() }
+        .svg(&field(), None)
+        .unwrap();
+    assert!(
+        svg.contains("vorticity [1/pair]")
+            && svg.contains("a &lt; b &amp; c")
+            && svg.contains("data:image/png;base64,")
+    );
     roxmltree::Document::parse(&svg).unwrap();
 }
 
 #[test]
 fn the_image_can_lie_beneath_in_physical_units() {
-    let c = Calibration { length_per_px: 0.1, length_unit: "mm".into(), y_up: true, origin: (0.0, 191.0), ..Calibration::default() };
+    let c = Calibration {
+        length_per_px: 0.1,
+        length_unit: "mm".into(),
+        y_up: true,
+        origin: (0.0, 191.0),
+        ..Calibration::default()
+    };
     let image = Image::from_fn(320, 192, |x, _| x as f32 / 320.0);
     let svg = Plot::default().svg(&c.apply(&field()), Some((&image, &c))).unwrap();
     assert!(svg.contains("y [mm]") && svg.contains("data:image/png;base64,"));

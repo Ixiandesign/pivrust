@@ -2,15 +2,18 @@
 //! `pivrust::machining::masks`) and of the `scipy.ndimage` filters they stand on (`pivrust::numerics::filters`). Arrays must be
 //! C-contiguous; The caller makes them so and gives the functions the signatures of the Python ones.
 
-use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3, PyUntypedArrayMethods};
+use numpy::{
+    PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3,
+    PyUntypedArrayMethods,
+};
 use pyo3::exceptions::{PyIndexError, PyNotImplementedError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 
-use pivrust::numerics::filters;
-use pivrust::machining::auto_roi::{self, RoiError, ToolMask};
-use pivrust::machining::masks::{self, Params};
-use pivrust::machining::slipline::{self, FieldError};
+use ::pivrust::machining::auto_roi::{self, RoiError, ToolMask};
+use ::pivrust::machining::masks::{self, Params};
+use ::pivrust::machining::slipline::{self, FieldError};
+use ::pivrust::numerics::filters;
 
 fn not_contiguous() -> PyErr {
     PyValueError::new_err("array must be C-contiguous")
@@ -28,7 +31,12 @@ fn slice3<'a, T: numpy::Element>(a: &'a PyReadonlyArray3<'_, T>) -> PyResult<&'a
     a.as_slice().map_err(|_| not_contiguous())
 }
 
-fn matrix<'py, T: numpy::Element>(py: Python<'py>, data: Vec<T>, rows: usize, cols: usize) -> PyResult<Bound<'py, PyArray2<T>>> {
+fn matrix<'py, T: numpy::Element>(
+    py: Python<'py>,
+    data: Vec<T>,
+    rows: usize,
+    cols: usize,
+) -> PyResult<Bound<'py, PyArray2<T>>> {
     PyArray1::from_vec(py, data).reshape([rows, cols])
 }
 
@@ -52,10 +60,21 @@ fn tool_mask<'a>(tool: &'a Option<PyReadonlyArray2<'_, bool>>) -> PyResult<Optio
 #[pyfunction]
 #[pyo3(signature = (mask, structure, border_value=false))]
 fn ndimage_binary_erosion<'py>(
-    py: Python<'py>, mask: PyReadonlyArray2<'py, bool>, structure: PyReadonlyArray2<'py, bool>, border_value: bool,
+    py: Python<'py>,
+    mask: PyReadonlyArray2<'py, bool>,
+    structure: PyReadonlyArray2<'py, bool>,
+    border_value: bool,
 ) -> PyResult<Bound<'py, PyArray2<bool>>> {
     let (rows, cols) = (mask.shape()[0], mask.shape()[1]);
-    let out = filters::binary_erosion(slice2(&mask)?, rows, cols, slice2(&structure)?, structure.shape()[0], structure.shape()[1], border_value);
+    let out = filters::binary_erosion(
+        slice2(&mask)?,
+        rows,
+        cols,
+        slice2(&structure)?,
+        structure.shape()[0],
+        structure.shape()[1],
+        border_value,
+    );
     matrix(py, out, rows, cols)
 }
 
@@ -63,23 +82,43 @@ fn ndimage_binary_erosion<'py>(
 #[pyfunction]
 #[pyo3(signature = (mask, structure, border_value=false))]
 fn ndimage_binary_dilation<'py>(
-    py: Python<'py>, mask: PyReadonlyArray2<'py, bool>, structure: PyReadonlyArray2<'py, bool>, border_value: bool,
+    py: Python<'py>,
+    mask: PyReadonlyArray2<'py, bool>,
+    structure: PyReadonlyArray2<'py, bool>,
+    border_value: bool,
 ) -> PyResult<Bound<'py, PyArray2<bool>>> {
     let (rows, cols) = (mask.shape()[0], mask.shape()[1]);
-    let out = filters::binary_dilation(slice2(&mask)?, rows, cols, slice2(&structure)?, structure.shape()[0], structure.shape()[1], border_value);
+    let out = filters::binary_dilation(
+        slice2(&mask)?,
+        rows,
+        cols,
+        slice2(&structure)?,
+        structure.shape()[0],
+        structure.shape()[1],
+        border_value,
+    );
     matrix(py, out, rows, cols)
 }
 
 /// `binary_erosion(np.pad(mask, radius, mode="edge"), disk(radius))[radius:-radius, radius:-radius]`.
 #[pyfunction]
-fn erode_disk_edge<'py>(py: Python<'py>, mask: PyReadonlyArray2<'py, bool>, radius: usize) -> PyResult<Bound<'py, PyArray2<bool>>> {
+fn erode_disk_edge<'py>(
+    py: Python<'py>,
+    mask: PyReadonlyArray2<'py, bool>,
+    radius: usize,
+) -> PyResult<Bound<'py, PyArray2<bool>>> {
     let (rows, cols) = (mask.shape()[0], mask.shape()[1]);
     matrix(py, filters::erode_disk_edge(slice2(&mask)?, rows, cols, radius), rows, cols)
 }
 
 /// `scipy.ndimage.uniform_filter(data, size=(size_rows, size_cols))` of a float32 or float64 image.
 #[pyfunction]
-fn ndimage_uniform_filter<'py>(py: Python<'py>, data: &Bound<'py, PyAny>, size_rows: usize, size_cols: usize) -> PyResult<Bound<'py, PyAny>> {
+fn ndimage_uniform_filter<'py>(
+    py: Python<'py>,
+    data: &Bound<'py, PyAny>,
+    size_rows: usize,
+    size_cols: usize,
+) -> PyResult<Bound<'py, PyAny>> {
     if let Ok(a) = data.extract::<PyReadonlyArray2<f32>>() {
         let (rows, cols) = (a.shape()[0], a.shape()[1]);
         let out = filters::uniform_filter_reflect(slice2(&a)?, rows, cols, size_rows, size_cols);
@@ -108,8 +147,14 @@ fn eigh2(a: f64, b: f64, c: f64) -> (f64, f64, f64, f64, f64, f64) {
 #[pyo3(signature = (x_grid, y_grid, sr_field, valid_mask, tool_mask=None, h_m=None, pixel_size_m=1e-6))]
 #[allow(clippy::too_many_arguments)]
 fn detect_psz_polygon<'py>(
-    py: Python<'py>, x_grid: PyReadonlyArray2<'py, f64>, y_grid: PyReadonlyArray2<'py, f64>, sr_field: PyReadonlyArray2<'py, f64>,
-    valid_mask: PyReadonlyArray2<'py, bool>, tool_mask: Option<PyReadonlyArray2<'py, bool>>, h_m: Option<f64>, pixel_size_m: f64,
+    py: Python<'py>,
+    x_grid: PyReadonlyArray2<'py, f64>,
+    y_grid: PyReadonlyArray2<'py, f64>,
+    sr_field: PyReadonlyArray2<'py, f64>,
+    valid_mask: PyReadonlyArray2<'py, bool>,
+    tool_mask: Option<PyReadonlyArray2<'py, bool>>,
+    h_m: Option<f64>,
+    pixel_size_m: f64,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let (rows, cols) = (sr_field.shape()[0], sr_field.shape()[1]);
     let tool = self::tool_mask(&tool_mask)?;
@@ -125,8 +170,15 @@ fn detect_psz_polygon<'py>(
 #[pyo3(signature = (x_grid, y_grid, valid_mask, psz_polygon, tool_mask=None, h_m=None, pixel_size_m=1e-6, n_streams=60))]
 #[allow(clippy::too_many_arguments)]
 fn detect_rake_line<'py>(
-    py: Python<'py>, x_grid: PyReadonlyArray2<'py, f64>, y_grid: PyReadonlyArray2<'py, f64>, valid_mask: PyReadonlyArray2<'py, bool>,
-    psz_polygon: PyReadonlyArray2<'py, f64>, tool_mask: Option<PyReadonlyArray2<'py, bool>>, h_m: Option<f64>, pixel_size_m: f64, n_streams: usize,
+    py: Python<'py>,
+    x_grid: PyReadonlyArray2<'py, f64>,
+    y_grid: PyReadonlyArray2<'py, f64>,
+    valid_mask: PyReadonlyArray2<'py, bool>,
+    psz_polygon: PyReadonlyArray2<'py, f64>,
+    tool_mask: Option<PyReadonlyArray2<'py, bool>>,
+    h_m: Option<f64>,
+    pixel_size_m: f64,
+    n_streams: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
     let (rows, cols) = (valid_mask.shape()[0], valid_mask.shape()[1]);
     let tool = self::tool_mask(&tool_mask)?;
@@ -157,8 +209,16 @@ type FieldArrays<'py> = (
 #[pyo3(signature = (paths, indices, pre_failed, x_axis, y_axis, field, pixel_size_m, fit_mode, workers=1))]
 #[allow(clippy::too_many_arguments)]
 fn slipline_field<'py>(
-    py: Python<'py>, paths: Vec<PyReadonlyArray2<'py, f64>>, indices: Vec<usize>, pre_failed: Vec<usize>, x_axis: PyReadonlyArray1<'py, f64>,
-    y_axis: PyReadonlyArray1<'py, f64>, field: PyReadonlyArray2<'py, f64>, pixel_size_m: f64, fit_mode: &str, workers: usize,
+    py: Python<'py>,
+    paths: Vec<PyReadonlyArray2<'py, f64>>,
+    indices: Vec<usize>,
+    pre_failed: Vec<usize>,
+    x_axis: PyReadonlyArray1<'py, f64>,
+    y_axis: PyReadonlyArray1<'py, f64>,
+    field: PyReadonlyArray2<'py, f64>,
+    pixel_size_m: f64,
+    fit_mode: &str,
+    workers: usize,
 ) -> PyResult<FieldArrays<'py>> {
     if paths.len() != indices.len() {
         return Err(PyValueError::new_err("one index per path"));
@@ -173,7 +233,19 @@ fn slipline_field<'py>(
         return Err(PyValueError::new_err("the field must be len(y_axis) x len(x_axis)"));
     }
     let result = py
-        .detach(|| slipline::compute_slipline_field(&owned, &pre_failed, xa, ya, f, pixel_size_m, fit_mode, workers, &slipline::default_fit))
+        .detach(|| {
+            slipline::compute_slipline_field(
+                &owned,
+                &pre_failed,
+                xa,
+                ya,
+                f,
+                pixel_size_m,
+                fit_mode,
+                workers,
+                &slipline::default_fit,
+            )
+        })
         .map_err(|e| match e {
             FieldError::TooFewFits(message) => PyValueError::new_err(message),
             FieldError::Unsupported(message) => PyNotImplementedError::new_err(message),
@@ -214,7 +286,11 @@ fn slipline_field<'py>(
 /// usable. `d` is the distance along the streamline (m) and `sr` the shear rate on it.
 #[pyfunction]
 fn slipline_fit_worker(
-    py: Python<'_>, xs: PyReadonlyArray1<'_, f64>, ys: PyReadonlyArray1<'_, f64>, d: PyReadonlyArray1<'_, f64>, sr: PyReadonlyArray1<'_, f64>,
+    py: Python<'_>,
+    xs: PyReadonlyArray1<'_, f64>,
+    ys: PyReadonlyArray1<'_, f64>,
+    d: PyReadonlyArray1<'_, f64>,
+    sr: PyReadonlyArray1<'_, f64>,
     fit_mode: &str,
 ) -> PyResult<Option<(f64, f64, f64, f64, f64, f64)>> {
     let (xs, ys, d, sr) = (slice1(&xs)?, slice1(&ys)?, slice1(&d)?, slice1(&sr)?);
@@ -231,17 +307,35 @@ fn slipline_fit_worker(
 #[pyfunction]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn slipline_traction<'py>(
-    py: Python<'py>, x: PyReadonlyArray2<'py, f64>, y: PyReadonlyArray2<'py, f64>, angle_deg: PyReadonlyArray2<'py, f64>, fc: f64, ff: f64, w_m: f64,
+    py: Python<'py>,
+    x: PyReadonlyArray2<'py, f64>,
+    y: PyReadonlyArray2<'py, f64>,
+    angle_deg: PyReadonlyArray2<'py, f64>,
+    fc: f64,
+    ff: f64,
+    w_m: f64,
     pixel_size_m: f64,
-) -> PyResult<(f64, f64, f64, f64, f64, f64, f64, Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>)> {
+) -> PyResult<(
+    f64,
+    f64,
+    f64,
+    f64,
+    f64,
+    f64,
+    f64,
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray2<f64>>,
+)> {
     let (n_yy, n_sl) = (x.shape()[0], x.shape()[1]);
     if y.shape() != x.shape() || angle_deg.shape() != x.shape() || n_yy == 0 {
         return Err(PyValueError::new_err("x, y and angle_deg must be the same non-empty n_yy x n_streamlines shape"));
     }
     let (xs, ys, angles) = (slice2(&x)?, slice2(&y)?, slice2(&angle_deg)?);
     let t = py.detach(|| {
-        let curves: Vec<(&[f64], &[f64], &[f64])> =
-            (0..n_yy).map(|j| (&xs[j * n_sl..(j + 1) * n_sl], &ys[j * n_sl..(j + 1) * n_sl], &angles[j * n_sl..(j + 1) * n_sl])).collect();
+        let curves: Vec<(&[f64], &[f64], &[f64])> = (0..n_yy)
+            .map(|j| (&xs[j * n_sl..(j + 1) * n_sl], &ys[j * n_sl..(j + 1) * n_sl], &angles[j * n_sl..(j + 1) * n_sl]))
+            .collect();
         slipline::compute_slipline_traction(n_sl, &curves, fc, ff, w_m, pixel_size_m)
     });
     Ok((
@@ -281,7 +375,11 @@ fn params(p: ParamTuple) -> Params {
 
 /// `pull_in(material, margin)`.
 #[pyfunction]
-fn pull_in<'py>(py: Python<'py>, material: PyReadonlyArray2<'py, bool>, margin: usize) -> PyResult<Bound<'py, PyArray2<bool>>> {
+fn pull_in<'py>(
+    py: Python<'py>,
+    material: PyReadonlyArray2<'py, bool>,
+    margin: usize,
+) -> PyResult<Bound<'py, PyArray2<bool>>> {
     let (rows, cols) = (material.shape()[0], material.shape()[1]);
     matrix(py, masks::pull_in(slice2(&material)?, rows, cols, margin), rows, cols)
 }
@@ -292,8 +390,14 @@ fn pull_in<'py>(py: Python<'py>, material: PyReadonlyArray2<'py, bool>, margin: 
 #[pyo3(signature = (frames, materials, tools, first, last, constants, workers=1))]
 #[allow(clippy::too_many_arguments)]
 fn moving_pixels<'py>(
-    py: Python<'py>, frames: &Bound<'py, PyAny>, materials: PyReadonlyArray3<'py, bool>, tools: Option<PyReadonlyArray3<'py, bool>>, first: usize,
-    last: usize, constants: ParamTuple, workers: usize,
+    py: Python<'py>,
+    frames: &Bound<'py, PyAny>,
+    materials: PyReadonlyArray3<'py, bool>,
+    tools: Option<PyReadonlyArray3<'py, bool>>,
+    first: usize,
+    last: usize,
+    constants: ParamTuple,
+    workers: usize,
 ) -> PyResult<Option<Bound<'py, PyArray2<bool>>>> {
     let (count, rows, cols) = (materials.shape()[0], materials.shape()[1], materials.shape()[2]);
     if first > last || last >= count {
@@ -326,7 +430,10 @@ fn moving_pixels<'py>(
 #[pyo3(signature = (tools, constants, workers=1))]
 #[allow(clippy::type_complexity)]
 fn rake_face_points<'py>(
-    py: Python<'py>, tools: PyReadonlyArray3<'py, bool>, constants: ParamTuple, workers: usize,
+    py: Python<'py>,
+    tools: PyReadonlyArray3<'py, bool>,
+    constants: ParamTuple,
+    workers: usize,
 ) -> PyResult<Option<(Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<f64>>, usize)>> {
     let (count, rows, cols) = (tools.shape()[0], tools.shape()[1], tools.shape()[2]);
     if count == 0 {
@@ -349,7 +456,13 @@ fn rake_face_points<'py>(
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 fn face_gap(
-    py: Python<'_>, moving: PyReadonlyArray2<'_, bool>, material: PyReadonlyArray2<'_, bool>, slope: f64, intercept: f64, tip: usize, top: usize,
+    py: Python<'_>,
+    moving: PyReadonlyArray2<'_, bool>,
+    material: PyReadonlyArray2<'_, bool>,
+    slope: f64,
+    intercept: f64,
+    tip: usize,
+    top: usize,
     constants: ParamTuple,
 ) -> PyResult<Option<i64>> {
     let (rows, cols) = (material.shape()[0], material.shape()[1]);
@@ -368,8 +481,14 @@ fn face_gap(
 #[pyo3(signature = (frames, materials, tools, face, steady, constants, workers=1))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn refine<'py>(
-    py: Python<'py>, frames: &Bound<'py, PyAny>, materials: PyReadonlyArray3<'py, bool>, tools: Option<PyReadonlyArray3<'py, bool>>,
-    face: Option<(f64, f64, usize)>, steady: Option<(usize, usize)>, constants: ParamTuple, workers: usize,
+    py: Python<'py>,
+    frames: &Bound<'py, PyAny>,
+    materials: PyReadonlyArray3<'py, bool>,
+    tools: Option<PyReadonlyArray3<'py, bool>>,
+    face: Option<(f64, f64, usize)>,
+    steady: Option<(usize, usize)>,
+    constants: ParamTuple,
+    workers: usize,
 ) -> PyResult<(Bound<'py, PyArray3<bool>>, Option<usize>, Option<i64>)> {
     let (count, rows, cols) = (materials.shape()[0], materials.shape()[1], materials.shape()[2]);
     if count == 0 {

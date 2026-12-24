@@ -20,7 +20,7 @@ pub fn find_interval(x: &[f64], v: f64) -> usize {
     // the last i <= n - 2 with x[i] <= v
     let (mut low, mut high) = (0usize, n - 2);
     while low < high {
-        let mid = (low + high + 1) / 2;
+        let mid = (low + high).div_ceil(2);
         if x[mid] <= v {
             low = mid;
         } else {
@@ -189,7 +189,8 @@ impl CubicSpline {
             d[n - 1] = dx[n - 3];
             let span = x[n - 1] - x[n - 3];
             dl[n - 2] = span;
-            b[n - 1] = ((dx[n - 2] * dx[n - 2]) * slope[n - 3] + ((2.0 * span + dx[n - 2]) * dx[n - 3]) * slope[n - 2]) / span;
+            b[n - 1] =
+                ((dx[n - 2] * dx[n - 2]) * slope[n - 3] + ((2.0 * span + dx[n - 2]) * dx[n - 3]) * slope[n - 2]) / span;
             gtsv(&mut dl, &mut d, &mut du, &mut b)?;
             b
         };

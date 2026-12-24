@@ -10,7 +10,11 @@ use crate::{Error, Image, Result};
 
 /// One step of the preparation.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)
+)]
 #[non_exhaustive]
 pub enum Step {
     /// Contrast-limited adaptive histogram equalisation (Zuiderveld 1994): makes dim regions as rich in contrast as
@@ -83,8 +87,15 @@ fn wrong(reason: impl Into<String>) -> Error {
 
 impl Step {
     fn check(&self) -> Result<()> {
-        let positive = |v: f32, what: &str| if v > 0.0 && v.is_finite() { Ok(()) } else { Err(wrong(format!("{what} must be positive"))) };
-        let odd = |n: usize| if n >= 3 && n % 2 == 1 { Ok(()) } else { Err(wrong("the size must be an odd number from 3")) };
+        let positive = |v: f32, what: &str| {
+            if v > 0.0 && v.is_finite() {
+                Ok(())
+            } else {
+                Err(wrong(format!("{what} must be positive")))
+            }
+        };
+        let odd =
+            |n: usize| if n >= 3 && n % 2 == 1 { Ok(()) } else { Err(wrong("the size must be an odd number from 3")) };
         match *self {
             Self::Clahe { tile, clip } if tile < 8 || !(clip > 0.0 && clip <= 1.0) => {
                 Err(wrong("CLAHE needs a tile of at least 8 px and a clip limit above 0 and up to 1"))
@@ -232,7 +243,11 @@ fn local(image: &Image, size: usize) -> (Vec<f32>, Vec<f32>) {
 /// Position `k` mirrored into `0..n`, the edge pixel occurring twice.
 fn mirror(k: isize, n: usize) -> usize {
     let k = k.rem_euclid(2 * n as isize) as usize;
-    if k < n { k } else { 2 * n - 1 - k }
+    if k < n {
+        k
+    } else {
+        2 * n - 1 - k
+    }
 }
 
 fn blur(image: &Image, sigma: f32) -> Vec<f32> {
@@ -242,13 +257,16 @@ fn blur(image: &Image, sigma: f32) -> Vec<f32> {
     kernel.iter_mut().for_each(|w| *w /= sum);
     let (width, height) = (image.width(), image.height());
     let mut across = vec![0.0f32; width * height];
-    across.par_chunks_mut(width).zip(image.data().par_chunks(width)).for_each_init(Vec::new, |wide: &mut Vec<f32>, (out, row)| {
-        wide.clear();
-        wide.extend((-reach..width as isize + reach).map(|k| row[mirror(k, width)]));
-        for (x, v) in out.iter_mut().enumerate() {
-            *v = kernel.iter().zip(&wide[x..]).map(|(w, p)| w * p).sum();
-        }
-    });
+    across.par_chunks_mut(width).zip(image.data().par_chunks(width)).for_each_init(
+        Vec::new,
+        |wide: &mut Vec<f32>, (out, row)| {
+            wide.clear();
+            wide.extend((-reach..width as isize + reach).map(|k| row[mirror(k, width)]));
+            for (x, v) in out.iter_mut().enumerate() {
+                *v = kernel.iter().zip(&wide[x..]).map(|(w, p)| w * p).sum();
+            }
+        },
+    );
     let mut out = vec![0.0f32; width * height];
     out.par_chunks_mut(width).enumerate().for_each(|(y, row)| {
         for (w, k) in kernel.iter().zip(-reach..) {

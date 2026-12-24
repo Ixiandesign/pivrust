@@ -169,8 +169,8 @@ impl Config {
     /// If the file cannot be read or understood.
     pub fn read(path: &Path) -> Result<Self> {
         let text = std::fs::read_to_string(path).map_err(|e| crate::io::io(path, e))?;
-        let mut config: Self =
-            toml::from_str(&text).map_err(|e| Error::Format { path: path.display().to_string(), reason: e.to_string() })?;
+        let mut config: Self = toml::from_str(&text)
+            .map_err(|e| Error::Format { path: path.display().to_string(), reason: e.to_string() })?;
         if let (Some(image), Some(folder)) = (&mut config.mask.image, path.parent()) {
             *image = folder.join(&*image);
         }
@@ -194,7 +194,8 @@ impl Config {
             Some(background) => crate::preprocess::subtract(&image, background)?,
             None => image,
         };
-        let image = if self.preprocess.is_empty() { image } else { crate::preprocess::apply(&image, &self.preprocess)? };
+        let image =
+            if self.preprocess.is_empty() { image } else { crate::preprocess::apply(&image, &self.preprocess)? };
         Ok(match (view, &self.rectify) {
             (Some(view), Some(r)) => view.image(&image, r.width, r.height),
             _ => image,

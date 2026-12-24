@@ -56,7 +56,11 @@ fn median(values: &mut [f64]) -> f64 {
     let (middle, odd) = (values.len() / 2, values.len() % 2 == 1);
     let (below, upper, _) = values.select_nth_unstable_by(middle, f64::total_cmp);
     let upper = *upper;
-    if odd { upper } else { (below.iter().copied().fold(f64::NEG_INFINITY, f64::max) + upper) / 2.0 }
+    if odd {
+        upper
+    } else {
+        (below.iter().copied().fold(f64::NEG_INFINITY, f64::max) + upper) / 2.0
+    }
 }
 
 impl Checks {
@@ -122,7 +126,8 @@ impl Checks {
         if around.len() < 3 {
             return None;
         }
-        let offset = |n: usize| ((n % field.columns()) as f64 - column as f64, (n / field.columns()) as f64 - row as f64);
+        let offset =
+            |n: usize| ((n % field.columns()) as f64 - column as f64, (n / field.columns()) as f64 - row as f64);
         let balance = around.iter().fold((0.0, 0.0), |sum, &n| (sum.0 + offset(n).0, sum.1 + offset(n).1));
         // at edges and beside gaps the neighbours lie on one side, and a gradient alone would move their median away
         let one_sided = balance != (0.0, 0.0);

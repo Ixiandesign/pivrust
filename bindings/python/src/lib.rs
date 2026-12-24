@@ -2,13 +2,16 @@
 //!
 //! Coarse functions (`run_pairs`, `analyze_pair`, `run_main`, `solve_patch`) hold the GIL only to hand arrays over; every
 //! block the reference implementation has (`stretch_limits`, `adjust`, `clahe`, `generate_pyramid`, `objective`, `minfunc`, ...) is
-//! exposed too, so that tests/test_piv_*.py can run against either engine. Arrays must be C-contiguous (the Python
-//! wrapper in The caller makes them so).
+//! exposed too, so that they can be compared one by one. Arrays must be C-contiguous.
+#![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3, PyUntypedArrayMethods};
+use numpy::{
+    PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3,
+    PyUntypedArrayMethods,
+};
 use pyo3::exceptions::{PyKeyboardInterrupt, PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -18,11 +21,11 @@ mod shear;
 mod slip;
 mod suggest;
 
-use pivrust::wofv::image::{self, Evaluator, SplineImage};
-use pivrust::wofv::matrices;
-use pivrust::wofv::minfunc::{self as lbfgs, Options};
-use pivrust::wofv::stage::{self, PairInputs, PairSettings};
-use pivrust::wofv::solver as wofv;
+use ::pivrust::wofv::image::{self, Evaluator, SplineImage};
+use ::pivrust::wofv::matrices;
+use ::pivrust::wofv::minfunc::{self as lbfgs, Options};
+use ::pivrust::wofv::solver as wofv;
+use ::pivrust::wofv::stage::{self, PairInputs, PairSettings};
 
 fn value_error(message: String) -> PyErr {
     PyValueError::new_err(message)
@@ -54,8 +57,15 @@ fn version() -> &'static str {
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 fn register_matrices(
-    size: usize, fw: PyReadonlyArray2<f64>, fw_inv: PyReadonlyArray2<f64>, n0: PyReadonlyArray2<f64>, n1: PyReadonlyArray2<f64>,
-    n2: PyReadonlyArray2<f64>, n3: PyReadonlyArray2<f64>, n4: PyReadonlyArray2<f64>, dmat: PyReadonlyArray2<f64>,
+    size: usize,
+    fw: PyReadonlyArray2<f64>,
+    fw_inv: PyReadonlyArray2<f64>,
+    n0: PyReadonlyArray2<f64>,
+    n1: PyReadonlyArray2<f64>,
+    n2: PyReadonlyArray2<f64>,
+    n3: PyReadonlyArray2<f64>,
+    n4: PyReadonlyArray2<f64>,
+    dmat: PyReadonlyArray2<f64>,
 ) -> PyResult<()> {
     let own = |a: &PyReadonlyArray2<f64>| -> PyResult<Vec<f64>> { Ok(contiguous(a)?.to_vec()) };
     matrices::register(
@@ -102,31 +112,43 @@ fn adjust<'py>(py: Python<'py>, image: &Bound<'py, PyAny>, low: f64, high: f64) 
 /// PIVlab's CLAHE of an 8 bit image.
 #[pyfunction]
 #[pyo3(signature = (image, tile_px=64, clip_limit=0.01))]
-fn clahe<'py>(py: Python<'py>, image: PyReadonlyArray2<'py, u8>, tile_px: usize, clip_limit: f64) -> PyResult<Bound<'py, PyArray2<u8>>> {
+fn clahe<'py>(
+    py: Python<'py>,
+    image: PyReadonlyArray2<'py, u8>,
+    tile_px: usize,
+    clip_limit: f64,
+) -> PyResult<Bound<'py, PyArray2<u8>>> {
     let (rows, cols) = (image.shape()[0], image.shape()[1]);
     let data = contiguous(&image)?;
     let out = py.detach(|| image::clahe(data, rows, cols, tile_px, clip_limit));
-    Ok(PyArray1::from_vec(py, out).reshape([rows, cols])?)
+    PyArray1::from_vec(py, out).reshape([rows, cols])
 }
 
 /// `GenerateImPyramid(image, levels, struct('Flag', true, 'Type', 'spline'))`.
 #[pyfunction]
-fn generate_pyramid<'py>(py: Python<'py>, image: PyReadonlyArray2<'py, f64>, levels: usize) -> PyResult<Vec<Bound<'py, PyArray2<f64>>>> {
+fn generate_pyramid<'py>(
+    py: Python<'py>,
+    image: PyReadonlyArray2<'py, f64>,
+    levels: usize,
+) -> PyResult<Vec<Bound<'py, PyArray2<f64>>>> {
     let (rows, cols) = (image.shape()[0], image.shape()[1]);
     let data = contiguous(&image)?;
-    let pyramid = py.detach(|| image::generate_pyramid(data, rows, cols, levels, Evaluator::Fitpack)).map_err(value_error)?;
-    pyramid
-        .into_iter()
-        .map(|level| Ok(PyArray1::from_vec(py, level.data).reshape([level.rows, level.cols])?))
-        .collect()
+    let pyramid =
+        py.detach(|| image::generate_pyramid(data, rows, cols, levels, Evaluator::Fitpack)).map_err(value_error)?;
+    pyramid.into_iter().map(|level| PyArray1::from_vec(py, level.data).reshape([level.rows, level.cols])).collect()
 }
 
 /// `imresize(field, [rows columns], 'bilinear')` for enlarging.
 #[pyfunction]
-fn resize_bilinear<'py>(py: Python<'py>, field: PyReadonlyArray2<'py, f64>, rows: usize, columns: usize) -> PyResult<Bound<'py, PyArray2<f64>>> {
+fn resize_bilinear<'py>(
+    py: Python<'py>,
+    field: PyReadonlyArray2<'py, f64>,
+    rows: usize,
+    columns: usize,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let (r, c) = (field.shape()[0], field.shape()[1]);
     let out = image::resize_bilinear(contiguous(&field)?, r, c, rows, columns).map_err(PyValueError::new_err)?;
-    Ok(PyArray1::from_vec(py, out).reshape([rows, columns])?)
+    PyArray1::from_vec(py, out).reshape([rows, columns])
 }
 
 /// The interpolant as a Python object. Built by `spline_interpolant`.
@@ -161,18 +183,23 @@ impl PySplineImage {
         let (f0, f1): (Vec<f64>, Vec<f64>) = (0..n).map(|k| (data[2 * k], data[2 * k + 1])).unzip();
         let mut out = vec![0.0; n];
         py.detach(|| self.inner.warp(self.mode, &f0, &f1, 1.0, self.rows, self.cols, &mut out));
-        Ok(PyArray1::from_vec(py, out).reshape([self.rows, self.cols])?)
+        PyArray1::from_vec(py, out).reshape([self.rows, self.cols])
     }
 
     /// The spline at the given one-based positions (arrays of one shape).
-    fn evaluate<'py>(&self, py: Python<'py>, row: PyReadonlyArray2<'py, f64>, column: PyReadonlyArray2<'py, f64>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    fn evaluate<'py>(
+        &self,
+        py: Python<'py>,
+        row: PyReadonlyArray2<'py, f64>,
+        column: PyReadonlyArray2<'py, f64>,
+    ) -> PyResult<Bound<'py, PyArray2<f64>>> {
         let shape = [row.shape()[0], row.shape()[1]];
         let (r, c) = (contiguous(&row)?, contiguous(&column)?);
         if r.len() != c.len() {
             return Err(PyValueError::new_err("row and column positions must have one shape"));
         }
         let out: Vec<f64> = r.iter().zip(c).map(|(&a, &b)| self.inner.evaluate(self.mode, a, b)).collect();
-        Ok(PyArray1::from_vec(py, out).reshape(shape)?)
+        PyArray1::from_vec(py, out).reshape(shape)
     }
 }
 
@@ -181,8 +208,15 @@ impl PySplineImage {
 #[pyo3(signature = (theta, image0, image1, scale, eta, vartheta, mask, evaluator="cells"))]
 #[allow(clippy::too_many_arguments)]
 fn objective<'py>(
-    py: Python<'py>, theta: PyReadonlyArray1<'py, f64>, image0: PyReadonlyArray2<'py, f64>, image1: PyReadonlyArray2<'py, f64>, scale: usize,
-    eta: f64, vartheta: PyReadonlyArray2<'py, f64>, mask: PyReadonlyArray2<'py, f64>, evaluator: &str,
+    py: Python<'py>,
+    theta: PyReadonlyArray1<'py, f64>,
+    image0: PyReadonlyArray2<'py, f64>,
+    image1: PyReadonlyArray2<'py, f64>,
+    scale: usize,
+    eta: f64,
+    vartheta: PyReadonlyArray2<'py, f64>,
+    mask: PyReadonlyArray2<'py, f64>,
+    evaluator: &str,
 ) -> PyResult<(f64, Bound<'py, PyArray1<f64>>)> {
     let mode = parse_evaluator(evaluator)?;
     let n = image0.shape()[0];
@@ -206,9 +240,24 @@ fn objective<'py>(
 #[pyo3(signature = (function, x0, max_iter=100, max_fun_evals=300, corrections=8, prog_tol=1e-5, opt_tol=1e-5, c1=1e-4))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn minfunc<'py>(
-    py: Python<'py>, function: &Bound<'py, PyAny>, x0: PyReadonlyArray1<'py, f64>, max_iter: usize, max_fun_evals: usize, corrections: usize,
-    prog_tol: f64, opt_tol: f64, c1: f64,
-) -> PyResult<(Bound<'py, PyArray1<f64>>, f64, usize, usize, String, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<i64>>)> {
+    py: Python<'py>,
+    function: &Bound<'py, PyAny>,
+    x0: PyReadonlyArray1<'py, f64>,
+    max_iter: usize,
+    max_fun_evals: usize,
+    corrections: usize,
+    prog_tol: f64,
+    opt_tol: f64,
+    c1: f64,
+) -> PyResult<(
+    Bound<'py, PyArray1<f64>>,
+    f64,
+    usize,
+    usize,
+    String,
+    Bound<'py, PyArray1<f64>>,
+    Bound<'py, PyArray1<i64>>,
+)> {
     let options = Options { max_iter, max_fun_evals, corrections, prog_tol, opt_tol, c1 };
     let x0 = x0.as_slice().map_err(|_| PyValueError::new_err("x0 must be contiguous"))?.to_vec();
     let mut failure: Option<PyErr> = None;
@@ -251,7 +300,12 @@ fn minfunc<'py>(
     ))
 }
 
-fn planes_to_array<'py>(py: Python<'py>, planes: &[Vec<f64>; 2], rows: usize, cols: usize) -> PyResult<Bound<'py, PyArray3<f64>>> {
+fn planes_to_array<'py>(
+    py: Python<'py>,
+    planes: &[Vec<f64>; 2],
+    rows: usize,
+    cols: usize,
+) -> PyResult<Bound<'py, PyArray3<f64>>> {
     let mut out = vec![0.0; rows * cols * 2];
     for k in 0..2 {
         for p in 0..rows * cols {
@@ -267,8 +321,16 @@ fn planes_to_array<'py>(py: Python<'py>, planes: &[Vec<f64>; 2], rows: usize, co
 #[pyo3(signature = (image0, image1, eta, vartheta, mask, levels, median=None, fill=false, evaluator="cells"))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn solve_patch<'py>(
-    py: Python<'py>, image0: PyReadonlyArray2<'py, f64>, image1: PyReadonlyArray2<'py, f64>, eta: f64, vartheta: PyReadonlyArray2<'py, f64>,
-    mask: PyReadonlyArray2<'py, f64>, levels: usize, median: Option<(usize, usize)>, fill: bool, evaluator: &str,
+    py: Python<'py>,
+    image0: PyReadonlyArray2<'py, f64>,
+    image1: PyReadonlyArray2<'py, f64>,
+    eta: f64,
+    vartheta: PyReadonlyArray2<'py, f64>,
+    mask: PyReadonlyArray2<'py, f64>,
+    levels: usize,
+    median: Option<(usize, usize)>,
+    fill: bool,
+    evaluator: &str,
 ) -> PyResult<(Bound<'py, PyArray3<f64>>, Bound<'py, PyArray2<f64>>, usize, usize)> {
     let mode = parse_evaluator(evaluator)?;
     let n = image0.shape()[0];
@@ -276,7 +338,8 @@ fn solve_patch<'py>(
         return Err(PyValueError::new_err("patches must be square"));
     }
     let (a, b, v, m) = (contiguous(&image0)?, contiguous(&image1)?, contiguous(&vartheta)?, contiguous(&mask)?);
-    let result = py.detach(|| wofv::solve_patch(a, b, eta, v, m, n, levels, median, fill, mode)).map_err(value_error)?;
+    let result =
+        py.detach(|| wofv::solve_patch(a, b, eta, v, m, n, levels, median, fill, mode)).map_err(value_error)?;
     Ok((
         planes_to_array(py, &result.velocity, n, n)?,
         PyArray1::from_vec(py, result.alpha).reshape([n, n])?,
@@ -291,10 +354,25 @@ fn solve_patch<'py>(
 #[pyo3(signature = (image0, image1, mask, roirect, eta, vartheta, median, levels, patch, fill=false, evaluator="cells"))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn run_main<'py>(
-    py: Python<'py>, image0: PyReadonlyArray2<'py, f64>, image1: PyReadonlyArray2<'py, f64>, mask: PyReadonlyArray2<'py, bool>,
-    roirect: (usize, usize, usize, usize), eta: f64, vartheta: PyReadonlyArray2<'py, f64>, median: Option<(usize, usize)>, levels: usize,
-    patch: usize, fill: bool, evaluator: &str,
-) -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>, Vec<String>, Vec<(usize, usize)>)> {
+    py: Python<'py>,
+    image0: PyReadonlyArray2<'py, f64>,
+    image1: PyReadonlyArray2<'py, f64>,
+    mask: PyReadonlyArray2<'py, bool>,
+    roirect: (usize, usize, usize, usize),
+    eta: f64,
+    vartheta: PyReadonlyArray2<'py, f64>,
+    median: Option<(usize, usize)>,
+    levels: usize,
+    patch: usize,
+    fill: bool,
+    evaluator: &str,
+) -> PyResult<(
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray2<f64>>,
+    Vec<String>,
+    Vec<(usize, usize)>,
+)> {
     let mode = parse_evaluator(evaluator)?;
     let (rows, cols) = (image0.shape()[0], image0.shape()[1]);
     let (height, width) = (roirect.3, roirect.2);
@@ -314,11 +392,16 @@ fn run_main<'py>(
 
 /// The velocity (`n x n x 2`) continued under the mask from the nearest pixel outside it.
 #[pyfunction]
-fn fill_under_mask<'py>(py: Python<'py>, velocity: PyReadonlyArray3<'py, f64>, mask: PyReadonlyArray2<'py, f64>) -> PyResult<Bound<'py, PyArray3<f64>>> {
+fn fill_under_mask<'py>(
+    py: Python<'py>,
+    velocity: PyReadonlyArray3<'py, f64>,
+    mask: PyReadonlyArray2<'py, f64>,
+) -> PyResult<Bound<'py, PyArray3<f64>>> {
     let shape = velocity.shape();
     let (rows, cols) = (shape[0], shape[1]);
     let data = flat(&velocity)?;
-    let mut planes: [Vec<f64>; 2] = [(0..rows * cols).map(|k| data[2 * k]).collect(), (0..rows * cols).map(|k| data[2 * k + 1]).collect()];
+    let mut planes: [Vec<f64>; 2] =
+        [(0..rows * cols).map(|k| data[2 * k]).collect(), (0..rows * cols).map(|k| data[2 * k + 1]).collect()];
     wofv::fill_under_mask(&mut planes, contiguous(&mask)?, rows, cols);
     planes_to_array(py, &planes, rows, cols)
 }
@@ -334,8 +417,15 @@ fn nuttall<'py>(py: Python<'py>, length: usize) -> Bound<'py, PyArray1<f64>> {
 #[pyo3(signature = (first, second, material_first, material_second, limits_from, eta, patch_px, fill=false, evaluator="cells"))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn analyze_pair<'py>(
-    py: Python<'py>, first: PyReadonlyArray2<'py, u8>, second: PyReadonlyArray2<'py, u8>, material_first: PyReadonlyArray2<'py, bool>,
-    material_second: PyReadonlyArray2<'py, bool>, limits_from: Option<PyReadonlyArray2<'py, u8>>, eta: f64, patch_px: usize, fill: bool,
+    py: Python<'py>,
+    first: PyReadonlyArray2<'py, u8>,
+    second: PyReadonlyArray2<'py, u8>,
+    material_first: PyReadonlyArray2<'py, bool>,
+    material_second: PyReadonlyArray2<'py, bool>,
+    limits_from: Option<PyReadonlyArray2<'py, u8>>,
+    eta: f64,
+    patch_px: usize,
+    fill: bool,
     evaluator: &str,
 ) -> PyResult<(Bound<'py, PyArray2<f32>>, Bound<'py, PyArray2<f32>>)> {
     let mode = parse_evaluator(evaluator)?;
@@ -344,9 +434,11 @@ fn analyze_pair<'py>(
         Some(a) => Some(contiguous(a)?),
         None => None,
     };
-    let (a, b, ma, mb) = (contiguous(&first)?, contiguous(&second)?, contiguous(&material_first)?, contiguous(&material_second)?);
+    let (a, b, ma, mb) =
+        (contiguous(&first)?, contiguous(&second)?, contiguous(&material_first)?, contiguous(&material_second)?);
     let settings = PairSettings { eta, patch_px, fill, mode };
-    let (u, v) = py.detach(|| stage::analyze_pair(a, b, ma, mb, rows, cols, previous, &settings)).map_err(value_error)?;
+    let (u, v) =
+        py.detach(|| stage::analyze_pair(a, b, ma, mb, rows, cols, previous, &settings)).map_err(value_error)?;
     Ok((
         PyArray1::from_vec(py, u).reshape([rows - 1, cols - 1])?,
         PyArray1::from_vec(py, v).reshape([rows - 1, cols - 1])?,
@@ -355,7 +447,11 @@ fn analyze_pair<'py>(
 
 /// Returns the vectors to blank, the speed limit and the pairs rejected entirely.
 #[pyfunction]
-fn reject_diverged<'py>(py: Python<'py>, u: PyReadonlyArray3<'py, f32>, v: PyReadonlyArray3<'py, f32>) -> PyResult<(Bound<'py, PyArray3<bool>>, f64, Vec<usize>)> {
+fn reject_diverged<'py>(
+    py: Python<'py>,
+    u: PyReadonlyArray3<'py, f32>,
+    v: PyReadonlyArray3<'py, f32>,
+) -> PyResult<(Bound<'py, PyArray3<bool>>, f64, Vec<usize>)> {
     let shape = u.shape().to_vec();
     let (ud, vd) = (flat(&u)?, flat(&v)?);
     let (reject, limit, whole) = py.detach(|| stage::reject_diverged(ud, vd, shape[0], shape[1] * shape[2]));
@@ -369,8 +465,16 @@ fn reject_diverged<'py>(py: Python<'py>, u: PyReadonlyArray3<'py, f32>, v: PyRea
 #[pyo3(signature = (frames, materials, pairs, eta, patch_px, fill=false, evaluator="cells", workers=1, progress=None))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn run_pairs<'py>(
-    py: Python<'py>, frames: PyReadonlyArray3<'py, u8>, materials: PyReadonlyArray3<'py, bool>, pairs: Vec<usize>, eta: f64, patch_px: usize,
-    fill: bool, evaluator: &str, workers: usize, progress: Option<Bound<'py, PyAny>>,
+    py: Python<'py>,
+    frames: PyReadonlyArray3<'py, u8>,
+    materials: PyReadonlyArray3<'py, bool>,
+    pairs: Vec<usize>,
+    eta: f64,
+    patch_px: usize,
+    fill: bool,
+    evaluator: &str,
+    workers: usize,
+    progress: Option<Bound<'py, PyAny>>,
 ) -> PyResult<(Bound<'py, PyArray3<f32>>, Bound<'py, PyArray3<f32>>)> {
     let mode = parse_evaluator(evaluator)?;
     let shape = frames.shape().to_vec();
@@ -397,7 +501,8 @@ fn run_pairs<'py>(
     let settings = PairSettings { eta, patch_px, fill, mode };
     let (done, cancel) = (AtomicUsize::new(0), AtomicBool::new(false));
     let outcome: PyResult<Result<(), String>> = std::thread::scope(|scope| {
-        let handle = scope.spawn(|| stage::run_pairs(&inputs, &pairs, &settings, workers, u_slice, v_slice, &done, &cancel));
+        let handle =
+            scope.spawn(|| stage::run_pairs(&inputs, &pairs, &settings, workers, u_slice, v_slice, &done, &cancel));
         let mut reported = 0usize;
         while !handle.is_finished() {
             py.detach(|| std::thread::sleep(Duration::from_millis(50)));

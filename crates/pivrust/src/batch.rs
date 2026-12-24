@@ -86,7 +86,11 @@ impl Frames {
         let mut files = Vec::new();
         for path in paths {
             if path.is_dir() {
-                let image = |p: &PathBuf| p.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()));
+                let image = |p: &PathBuf| {
+                    p.extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+                };
                 let entries = std::fs::read_dir(path).map_err(|e| io(path, e))?;
                 let mut found: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(image).collect();
                 found.sort_by(|a, b| natural(&a.to_string_lossy(), &b.to_string_lossy()));
@@ -100,7 +104,10 @@ impl Frames {
         let mut list = Vec::new();
         for (file, count) in files.into_iter().zip(counts) {
             let stem = stem(&file);
-            list.extend((0..count).map(|k| (file.clone(), k, if count == 1 { stem.clone() } else { format!("{stem}_{:04}", k + 1) })));
+            list.extend(
+                (0..count)
+                    .map(|k| (file.clone(), k, if count == 1 { stem.clone() } else { format!("{stem}_{:04}", k + 1) })),
+            );
         }
         if list.is_empty() {
             return Err(Error::Size("no images were found; PNG, TIFF, BMP and JPEG are supported".into()));
@@ -192,7 +199,9 @@ impl Shared {
     /// # Errors
     /// If a file cannot be read or prepared.
     pub fn load(&self, config: &Config, frames: &Frames, pair: (usize, usize)) -> Result<(Image, Image)> {
-        let one = |k: usize, side: usize| config.prepare(frames.load(k)?, self.backgrounds[side].as_ref(), self.view.as_ref());
+        let one = |k: usize, side: usize| {
+            config.prepare(frames.load(k)?, self.backgrounds[side].as_ref(), self.view.as_ref())
+        };
         Ok((one(pair.0, 0)?, one(pair.1, 1)?))
     }
 
@@ -220,7 +229,12 @@ fn finish(config: &Config, mut field: VectorField) -> Result<VectorField> {
 ///
 /// # Errors
 /// If there is no pair, an image or setting cannot be used, `deliver` fails, or the run was cancelled.
-pub fn run(config: &Config, frames: &Frames, cancel: &AtomicBool, mut deliver: impl FnMut(Output) -> Result<()>) -> Result<()> {
+pub fn run(
+    config: &Config,
+    frames: &Frames,
+    cancel: &AtomicBool,
+    mut deliver: impl FnMut(Output) -> Result<()>,
+) -> Result<()> {
     let pairs = config.pairing.pairs(frames.len());
     if pairs.is_empty() {
         return Err(Error::Size(format!("{} image(s) give no pair", frames.len())));

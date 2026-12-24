@@ -20,7 +20,8 @@ fn recording(name: &str, count: usize) -> PathBuf {
     let place = folder(name);
     let scene = Scene { width: 128, height: 96, ..Scene::default() };
     let mut random = pivrust::numerics::random::Random::new(1);
-    let particles: Vec<(f64, f64)> = (0..600).map(|_| (random.uniform() * 180.0 - 40.0, random.uniform() * 140.0 - 30.0)).collect();
+    let particles: Vec<(f64, f64)> =
+        (0..600).map(|_| (random.uniform() * 180.0 - 40.0, random.uniform() * 140.0 - 30.0)).collect();
     for k in 0..count {
         let moved: Vec<(f64, f64)> = particles.iter().map(|(x, y)| (x + 2.0 * k as f64, y + k as f64)).collect();
         let (image, _) = scene.render_particles(&moved, flow::uniform(0.0, 0.0));
@@ -106,7 +107,10 @@ fn a_config_survives_a_round_trip_and_names_mistakes() {
     assert_eq!(Config::from_toml("").unwrap(), Config::default());
     let wrong = Config::from_toml("[piv]\nwindow = 32\n").unwrap_err().to_string();
     assert!(wrong.contains("window"), "{wrong}");
-    let short = Config::from_toml("method = \"optical_flow\"\npairing = { skip = 3 }\n[[piv.passes]]\nwindow = 48\nstep = 24\n").unwrap();
+    let short = Config::from_toml(
+        "method = \"optical_flow\"\npairing = { skip = 3 }\n[[piv.passes]]\nwindow = 48\nstep = 24\n",
+    )
+    .unwrap();
     assert_eq!((short.method, short.pairing, short.piv.passes.len()), (Method::OpticalFlow, Pairing::Skip(3), 1));
 }
 
@@ -130,7 +134,8 @@ fn mask_calibration_and_repair_are_applied() {
 #[test]
 fn a_mask_can_come_from_an_image() {
     let place = folder("maskfile");
-    write_image(&place.join("mask.png"), &Image::from_fn(10, 6, |x, _| if x < 4 { 1.0 } else { 0.0 }), Depth::Eight).unwrap();
+    write_image(&place.join("mask.png"), &Image::from_fn(10, 6, |x, _| if x < 4 { 1.0 } else { 0.0 }), Depth::Eight)
+        .unwrap();
     let mut config = Config::default();
     config.mask.image = Some(place.join("mask.png"));
     let mask = config.mask.build(10, 6).unwrap().unwrap();
@@ -144,7 +149,10 @@ fn a_view_can_be_rectified_first() {
     let frames = Frames::open(&[recording("rectify", 2)]).unwrap();
     // twice as large and shifted: 1 px of the recording becomes 2 px
     let points = [(0.0, 0.0), (100.0, 0.0), (100.0, 80.0), (0.0, 80.0)].map(|(x, y)| [x, y, 2.0 * x, 2.0 * y]).to_vec();
-    let config = Config { rectify: Some(Rectify { points, width: 240, height: 180, ..Rectify::default() }), ..Config::default() };
+    let config = Config {
+        rectify: Some(Rectify { points, width: 240, height: 180, ..Rectify::default() }),
+        ..Config::default()
+    };
     run(&config, &frames, &AtomicBool::new(false), |r| {
         assert!((mean(&r.field.u) - 4.0).abs() < 0.08, "{}", mean(&r.field.u));
         Ok(())

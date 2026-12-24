@@ -12,11 +12,25 @@ const INK: &str = "#191919";
 const QUIET: &str = "#666666";
 const REPLACED: &str = "#f47230";
 /// Light to dark blue for magnitudes.
-const BLUES: [[u8; 3]; 7] =
-    [[0xf4, 0xf8, 0xfe], [0xcc, 0xe3, 0xfd], [0x9d, 0xc8, 0xf7], [0x6a, 0xab, 0xf1], [0x33, 0x8c, 0xed], [0x1b, 0x64, 0xbe], [0x0e, 0x3d, 0x7e]];
+const BLUES: [[u8; 3]; 7] = [
+    [0xf4, 0xf8, 0xfe],
+    [0xcc, 0xe3, 0xfd],
+    [0x9d, 0xc8, 0xf7],
+    [0x6a, 0xab, 0xf1],
+    [0x33, 0x8c, 0xed],
+    [0x1b, 0x64, 0xbe],
+    [0x0e, 0x3d, 0x7e],
+];
 /// Blue over gray to red for signed values.
-const SIGNED: [[u8; 3]; 7] =
-    [[0x0e, 0x3d, 0x7e], [0x33, 0x8c, 0xed], [0x9d, 0xc8, 0xf7], [0xef, 0xef, 0xef], [0xf4, 0xa9, 0xa6], [0xdc, 0x3c, 0x3d], [0x7d, 0x14, 0x18]];
+const SIGNED: [[u8; 3]; 7] = [
+    [0x0e, 0x3d, 0x7e],
+    [0x33, 0x8c, 0xed],
+    [0x9d, 0xc8, 0xf7],
+    [0xef, 0xef, 0xef],
+    [0xf4, 0xa9, 0xa6],
+    [0xdc, 0x3c, 0x3d],
+    [0x7d, 0x14, 0x18],
+];
 
 /// Colours for a range of values.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -59,7 +73,8 @@ impl ColorScale {
     /// Red, green and blue for a value.
     pub fn color(&self, value: f64) -> [u8; 3] {
         let stops = if self.signed { &SIGNED } else { &BLUES };
-        let place = ((value - self.limits[0]) / (self.limits[1] - self.limits[0])).clamp(0.0, 1.0) * (stops.len() - 1) as f64;
+        let place =
+            ((value - self.limits[0]) / (self.limits[1] - self.limits[0])).clamp(0.0, 1.0) * (stops.len() - 1) as f64;
         let k = (place as usize).min(stops.len() - 2);
         let f = place - k as f64;
         std::array::from_fn(|c| (f64::from(stops[k][c]) * (1.0 - f) + f64::from(stops[k + 1][c]) * f).round() as u8)
@@ -77,7 +92,8 @@ pub fn ticks(from: f64, to: f64, count: usize) -> Vec<f64> {
     }
     let rough = (high - low) / count.max(1) as f64;
     let power = 10f64.powf(rough.log10().floor());
-    let step = [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * power).find(|s| *s >= rough * 0.999).unwrap_or(10.0 * power);
+    let step =
+        [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * power).find(|s| *s >= rough * 0.999).unwrap_or(10.0 * power);
     let decimals = (-(step.log10() + 1e-9).floor()).max(0.0) as i32;
     let round = |v: f64| {
         let scale = 10f64.powi(decimals);
@@ -162,7 +178,11 @@ impl Plot {
             self.width, height
         );
         if !self.title.is_empty() {
-            let _ = writeln!(out, r#"<text x="{left}" y="25" font-size="16" font-weight="600" fill="{INK}">{}</text>"#, escape(&self.title));
+            let _ = writeln!(
+                out,
+                r#"<text x="{left}" y="25" font-size="16" font-weight="600" fill="{INK}">{}</text>"#,
+                escape(&self.title)
+            );
         }
         let picture = |out: &mut String, png: &[u8], from: (f64, f64), to: (f64, f64)| {
             let (w, h) = (to.0 - from.0, to.1 - from.1);
@@ -175,23 +195,41 @@ impl Plot {
         };
         if let Some((image, _)) = beneath {
             let pixels = image.to_u8();
-            picture(&mut out, &png(&pixels, image.width(), image.height(), ExtendedColorType::L8), (left, top), (left + wide, top + tall));
+            picture(
+                &mut out,
+                &png(&pixels, image.width(), image.height(), ExtendedColorType::L8),
+                (left, top),
+                (left + wide, top + tall),
+            );
         }
         if let Some(quantity) = self.quantity {
             let values = compute(field, quantity, self.derivative);
-            let scale = self.limits.map_or_else(|| ColorScale::of(&values, quantity.signed()), |l| ColorScale::new(l, quantity.signed()));
+            let scale = self
+                .limits
+                .map_or_else(|| ColorScale::of(&values, quantity.signed()), |l| ColorScale::new(l, quantity.signed()));
             let opacity = if beneath.is_some() { 170 } else { 255 };
             let pixels: Vec<u8> = values
                 .iter()
                 .flat_map(|v| {
                     let [r, g, b] = scale.color(*v);
-                    if v.is_nan() { [0; 4] } else { [r, g, b, opacity] }
+                    if v.is_nan() {
+                        [0; 4]
+                    } else {
+                        [r, g, b, opacity]
+                    }
                 })
                 .collect();
             let (cx, cy) = (ends(&field.x, dx), ends(&field.y, dy));
             let heat = png(&pixels, field.columns(), field.rows(), ExtendedColorType::Rgba8);
             picture(&mut out, &heat, (px(cx.0), py(cy.0)), (px(cx.1), py(cy.1)));
-            color_bar(&mut out, &scale, &label(quantity.name(), &quantity.unit(&field.units)), left + wide + 18.0, top, tall);
+            color_bar(
+                &mut out,
+                &scale,
+                &label(quantity.name(), &quantity.unit(&field.units)),
+                left + wide + 18.0,
+                top,
+                tall,
+            );
         }
         if self.arrows {
             self.draw_arrows(&mut out, field, beneath.is_some(), &px, &py, top + tall);
@@ -201,7 +239,15 @@ impl Plot {
         Ok(out)
     }
 
-    fn draw_arrows(&self, out: &mut String, field: &VectorField, on_image: bool, px: &dyn Fn(f64) -> f64, py: &dyn Fn(f64) -> f64, bottom: f64) {
+    fn draw_arrows(
+        &self,
+        out: &mut String,
+        field: &VectorField,
+        on_image: bool,
+        px: &dyn Fn(f64) -> f64,
+        py: &dyn Fn(f64) -> f64,
+        bottom: f64,
+    ) {
         let (dx, dy) = field.spacing();
         let cell = (px(dx) - px(0.0)).abs().min((py(dy) - py(0.0)).abs());
         let every = if self.every > 0 { self.every } else { (14.0 / cell).ceil().max(1.0) as usize };
@@ -264,7 +310,15 @@ fn arrow(path: &mut String, x: f64, y: f64, u: f64, v: f64) {
     let (thin, thick) = ((0.05 * length).clamp(0.45, 0.9), 0.42 * head);
     let at = |along: f64, across: f64| (x + along * a - across * b, y + along * b + across * a);
     let neck = length - head;
-    let points = [at(0.0, thin), at(neck, thin), at(neck, thick), at(length, 0.0), at(neck, -thick), at(neck, -thin), at(0.0, -thin)];
+    let points = [
+        at(0.0, thin),
+        at(neck, thin),
+        at(neck, thick),
+        at(length, 0.0),
+        at(neck, -thick),
+        at(neck, -thin),
+        at(0.0, -thin),
+    ];
     for (k, (p, q)) in points.iter().enumerate() {
         let _ = write!(path, "{}{p:.1} {q:.1}", if k == 0 { 'M' } else { 'L' });
     }
@@ -279,13 +333,17 @@ fn axes(
     px: &dyn Fn(f64) -> f64,
     py: &dyn Fn(f64) -> f64,
 ) {
-    let _ = writeln!(out, r##"<rect x="{left}" y="{top}" width="{wide:.1}" height="{tall:.1}" fill="none" stroke="#b8b8b8"/>"##);
+    let _ = writeln!(
+        out,
+        r##"<rect x="{left}" y="{top}" width="{wide:.1}" height="{tall:.1}" fill="none" stroke="#b8b8b8"/>"##
+    );
     let bottom = top + tall;
     let mut marks = String::new();
     for t in ticks(x.0, x.1, (wide / 90.0) as usize) {
         let at = px(t);
         let _ = write!(marks, "M{at:.1} {bottom:.1}v5");
-        let _ = writeln!(out, r#"<text x="{at:.1}" y="{:.1}" text-anchor="middle">{}</text>"#, bottom + 19.0, number(t));
+        let _ =
+            writeln!(out, r#"<text x="{at:.1}" y="{:.1}" text-anchor="middle">{}</text>"#, bottom + 19.0, number(t));
     }
     for t in ticks(y.0, y.1, (tall / 60.0).max(1.0) as usize) {
         let at = py(t);
@@ -294,8 +352,17 @@ fn axes(
     }
     let _ = writeln!(out, r##"<path d="{marks}" stroke="#b8b8b8"/>"##);
     let (across, down) = (escape(&label("x", &field.units.length)), escape(&label("y", &field.units.length)));
-    let _ = writeln!(out, r#"<text x="{:.1}" y="{:.1}" text-anchor="middle">{across}</text>"#, left + wide / 2.0, bottom + 38.0);
-    let _ = writeln!(out, r#"<text transform="translate(15 {:.1}) rotate(-90)" text-anchor="middle">{down}</text>"#, top + tall / 2.0);
+    let _ = writeln!(
+        out,
+        r#"<text x="{:.1}" y="{:.1}" text-anchor="middle">{across}</text>"#,
+        left + wide / 2.0,
+        bottom + 38.0
+    );
+    let _ = writeln!(
+        out,
+        r#"<text transform="translate(15 {:.1}) rotate(-90)" text-anchor="middle">{down}</text>"#,
+        top + tall / 2.0
+    );
 }
 
 fn color_bar(out: &mut String, scale: &ColorScale, name: &str, x: f64, top: f64, tall: f64) {
@@ -305,19 +372,33 @@ fn color_bar(out: &mut String, scale: &ColorScale, name: &str, x: f64, top: f64,
     for k in 0..steps {
         let [r, g, b] = scale.color(high - (high - low) * (k as f64 + 0.5) / f64::from(steps));
         let y = top + tall * f64::from(k) / f64::from(steps);
-        let _ = write!(out, r##"<rect x="{x:.1}" y="{y:.2}" width="14" height="{:.2}" fill="#{r:02x}{g:02x}{b:02x}"/>"##, tall / f64::from(steps) + 0.5);
+        let _ = write!(
+            out,
+            r##"<rect x="{x:.1}" y="{y:.2}" width="14" height="{:.2}" fill="#{r:02x}{g:02x}{b:02x}"/>"##,
+            tall / f64::from(steps) + 0.5
+        );
     }
     out.push_str("</g>\n");
     for t in ticks(low, high, (tall / 50.0).clamp(2.0, 8.0) as usize) {
         let y = top + (high - t) / (high - low) * tall;
         let _ = writeln!(out, r#"<text x="{:.1}" y="{:.1}">{}</text>"#, x + 20.0, y + 4.5, number(t));
     }
-    let _ = writeln!(out, r#"<text transform="translate({:.1} {:.1}) rotate(-90)" text-anchor="middle">{}</text>"#, x + 78.0, top + tall / 2.0, escape(name));
+    let _ = writeln!(
+        out,
+        r#"<text transform="translate({:.1} {:.1}) rotate(-90)" text-anchor="middle">{}</text>"#,
+        x + 78.0,
+        top + tall / 2.0,
+        escape(name)
+    );
 }
 
 fn label(name: &str, unit: &str) -> String {
     let name = name.replace('_', " ");
-    if unit.is_empty() { name } else { format!("{name} [{unit}]") }
+    if unit.is_empty() {
+        name
+    } else {
+        format!("{name} [{unit}]")
+    }
 }
 
 /// A short text for a tick: no exponent for everyday sizes, a true minus sign.

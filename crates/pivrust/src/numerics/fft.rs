@@ -115,7 +115,10 @@ mod tests {
                 let mut total = Complex::new(0.0, 0.0);
                 for i in 0..rows {
                     for j in 0..cols {
-                        let angle = sign * 2.0 * std::f64::consts::PI * ((k * i) as f64 / rows as f64 + (l * j) as f64 / cols as f64);
+                        let angle = sign
+                            * 2.0
+                            * std::f64::consts::PI
+                            * ((k * i) as f64 / rows as f64 + (l * j) as f64 / cols as f64);
                         total += input[i * cols + j] * Complex::new(angle.cos(), angle.sin());
                     }
                 }

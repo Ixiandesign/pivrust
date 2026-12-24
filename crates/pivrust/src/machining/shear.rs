@@ -20,6 +20,7 @@ use rayon::prelude::*;
 
 use crate::post::extract::points_in_polygon;
 
+/// Smallest divisor; keeps ratios finite.
 pub const EPS: f64 = f64::EPSILON;
 const SQRT2: f64 = std::f64::consts::SQRT_2;
 
@@ -62,15 +63,25 @@ pub fn matlab_round(val: f64) -> i64 {
     (val + 0.5).floor() as i64
 }
 
+/// Properties of the workpiece. Density, heat capacity and conductivity vary linearly with the temperature in K: `slope
+/// * T + int`.
 #[derive(Clone, Debug)]
 pub struct Material {
+    /// Change of the density per K, in kg/(m³ K).
     pub rho_slope: f64,
+    /// Density at 0 K, in kg/m³.
     pub rho_int: f64,
+    /// Change of the heat capacity per K, in J/(kg K²).
     pub cp_slope: f64,
+    /// Heat capacity at 0 K, in J/(kg K).
     pub cp_int: f64,
+    /// Change of the conductivity per K, in W/(m K²).
     pub k_slope: f64,
+    /// Conductivity at 0 K, in W/(m K).
     pub k_int: f64,
+    /// Melting temperature in K.
     pub t_melt: f64,
+    /// Temperature before the cut in K.
     pub t_init: f64,
 }
 
@@ -191,23 +202,35 @@ fn gauss1_jac_row(x: f64, a1: f64, b1: f64, c1: f64) -> [f64; 3] {
     [e, a1 * e * (2.0 * z / c), a1 * e * (2.0 * z * z / c)]
 }
 
+/// A Gaussian fitted to a profile of the shear rate.
 #[derive(Clone, Debug)]
 pub struct FitResult {
+    /// Centre.
     pub mu: f64,
+    /// Mean standard deviation of the two sides.
     pub sigma: f64,
+    /// Standard deviation before the centre.
     pub sigma_lo: f64,
+    /// Standard deviation after the centre.
     pub sigma_hi: f64,
+    /// All fitted parameters, in the order of the model.
     pub params: Vec<f64>,
 }
 
 /// What one `least_squares` call of a fit reported (for comparing with SciPy's `nfev`, `njev` and iterations).
 #[derive(Clone, Debug)]
 pub struct LsqSummary {
+    /// Evaluations of the model.
     pub nfev: usize,
+    /// Evaluations of its Jacobian.
     pub njev: usize,
+    /// Iterations.
     pub nit: usize,
+    /// Why it stopped, with the codes of SciPy.
     pub status: i32,
+    /// Half the sum of squares at the end.
     pub cost: f64,
+    /// The solution.
     pub x: Vec<f64>,
 }
 
@@ -226,7 +249,11 @@ pub fn fit_shear_profile(distance: &[f64], sr_adj: &[f64], mode: &str) -> Result
 }
 
 /// [`fit_shear_profile`] and the summary of every `least_squares` call it made, in order.
-pub fn fit_shear_profile_traced(distance: &[f64], sr_adj: &[f64], mode: &str) -> Result<(FitResult, Vec<LsqSummary>), String> {
+pub fn fit_shear_profile_traced(
+    distance: &[f64],
+    sr_adj: &[f64],
+    mode: &str,
+) -> Result<(FitResult, Vec<LsqSummary>), String> {
     if distance.len() != sr_adj.len() {
         return Err("fallback: distance and shear rate need the same length".into());
     }
@@ -267,7 +294,13 @@ pub fn fit_shear_profile_traced(distance: &[f64], sr_adj: &[f64], mode: &str) ->
         let (c1, c2) = (res.x[2], res.x[3]);
         let s_lo = c1 / SQRT2;
         let s_hi = c2 / SQRT2;
-        let fit = FitResult { mu: res.x[1], sigma: 0.5 * (s_lo + s_hi), sigma_lo: s_lo, sigma_hi: s_hi, params: res.x.clone() };
+        let fit = FitResult {
+            mu: res.x[1],
+            sigma: 0.5 * (s_lo + s_hi),
+            sigma_lo: s_lo,
+            sigma_hi: s_hi,
+            params: res.x.clone(),
+        };
         return Ok((fit, trace));
     }
 
@@ -331,7 +364,13 @@ pub fn fit_shear_profile_traced(distance: &[f64], sr_adj: &[f64], mode: &str) ->
                 let lo = lb[k] + 1e-15;
                 let hi = ub[k] - 1e-15;
                 let v = np_max(p0[k], lo);
-                p0_c[k] = if v.is_nan() || hi.is_nan() { f64::NAN } else if hi < v { hi } else { v };
+                p0_c[k] = if v.is_nan() || hi.is_nan() {
+                    f64::NAN
+                } else if hi < v {
+                    hi
+                } else {
+                    v
+                };
             }
             let mut fun = |p: &[f64], f: &mut [f64]| {
                 for i in 0..m {
@@ -348,7 +387,7 @@ pub fn fit_shear_profile_traced(distance: &[f64], sr_adj: &[f64], mode: &str) ->
             };
             let cand = trf::least_squares(&mut fun, Jac::Analytic(&mut jac), &p0_c, &lb, &ub, m, &lsq_options(300))?;
             trace.push(summarize(&cand));
-            if best.as_ref().map_or(true, |b| cand.cost < b.cost) {
+            if best.as_ref().is_none_or(|b| cand.cost < b.cost) {
                 best = Some(cand);
             }
         }
@@ -384,7 +423,14 @@ fn np_min_clip(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
-fn fit_gauss1(d: &[f64], y: &[f64], p0: &[f64; 3], lb: &[f64; 3], ub: &[f64; 3], max_nfev: usize) -> Result<LsqResult, String> {
+fn fit_gauss1(
+    d: &[f64],
+    y: &[f64],
+    p0: &[f64; 3],
+    lb: &[f64; 3],
+    ub: &[f64; 3],
+    max_nfev: usize,
+) -> Result<LsqResult, String> {
     let m = d.len();
     let mut fun = |p: &[f64], f: &mut [f64]| {
         for i in 0..m {
@@ -402,7 +448,15 @@ fn fit_gauss1(d: &[f64], y: &[f64], p0: &[f64; 3], lb: &[f64; 3], ub: &[f64; 3],
 
 /// A single `least_squares` fit of one model from a given start (a test hook: the same call SciPy gets in Python).
 /// `model` is `gauss1`, `gauss2` or `skewgauss` (finite differences for the last, the analytic Jacobian otherwise).
-pub fn lsq_fit(model: &str, d: &[f64], y: &[f64], p0: &[f64], lb: &[f64], ub: &[f64], max_nfev: usize) -> Result<LsqSummary, String> {
+pub fn lsq_fit(
+    model: &str,
+    d: &[f64],
+    y: &[f64],
+    p0: &[f64],
+    lb: &[f64],
+    ub: &[f64],
+    max_nfev: usize,
+) -> Result<LsqSummary, String> {
     let m = d.len();
     let res = match model {
         "gauss1" => {
@@ -440,19 +494,39 @@ pub fn lsq_fit(model: &str, d: &[f64], y: &[f64], p0: &[f64], lb: &[f64], ub: &[
 
 // --- Merchant scalars and thermal state -----------------------------------------------------------------------------------
 
+/// Mean forces and stresses on a single shear plane (Merchant 1945).
 #[derive(Clone, Debug)]
 pub struct MerchantScalars {
+    /// Force along the shear plane in N.
     pub fs: f64,
+    /// Area of the shear plane in m².
     pub area_s: f64,
+    /// Shear stress in Pa.
     pub tau: f64,
+    /// Mean shear strain.
     pub shear_strain: f64,
+    /// Plastic work per volume in J/m³.
     pub plastic_work: f64,
+    /// Shear force per uncut chip area in MPa.
     pub specific_shear_force: f64,
+    /// Shear stress over shear rate in Pa s.
     pub dyn_viscosity: f64,
 }
 
+/// Mean forces and stresses on the shear plane: cutting force `fc` and feed force `ff` in N, shear angle `phi_deg`,
+/// width of cut `w_m`, uncut chip thickness `h_m`, mean speed `v_avg` in m/s, thickness of the shear zone `ls_m` in m
+/// and mean shear rate `gamma_dot_avg` in 1/s.
 #[allow(clippy::too_many_arguments)]
-pub fn compute_merchant_scalars(fc: f64, ff: f64, phi_deg: f64, w_m: f64, h_m: f64, v_avg: f64, ls_m: f64, gamma_dot_avg: f64) -> MerchantScalars {
+pub fn compute_merchant_scalars(
+    fc: f64,
+    ff: f64,
+    phi_deg: f64,
+    w_m: f64,
+    h_m: f64,
+    v_avg: f64,
+    ls_m: f64,
+    gamma_dot_avg: f64,
+) -> MerchantScalars {
     let phi_rad = phi_deg * (std::f64::consts::PI / 180.0);
     let fs = fc * phi_rad.cos() - ff * phi_rad.sin();
     let area_s = w_m * h_m / phi_rad.sin();
@@ -465,7 +539,14 @@ pub fn compute_merchant_scalars(fc: f64, ff: f64, phi_deg: f64, w_m: f64, h_m: f
 }
 
 /// `solve_thermal_state`: `(Tr, Ti, Pe)`.
-pub fn solve_thermal_state(v_avg: f64, ls_m: f64, plastic_work: f64, material: &Material, tqc: f64, t_init: Option<f64>) -> (f64, f64, f64) {
+pub fn solve_thermal_state(
+    v_avg: f64,
+    ls_m: f64,
+    plastic_work: f64,
+    material: &Material,
+    tqc: f64,
+    t_init: Option<f64>,
+) -> (f64, f64, f64) {
     let t0 = t_init.unwrap_or(material.t_init);
     let mut t_iter = t0;
     let mut ti = t0;
@@ -491,7 +572,11 @@ pub fn solve_thermal_state(v_avg: f64, ls_m: f64, plastic_work: f64, material: &
 // --- integrate_along_path --------------------------------------------------------------------------------------------------
 
 /// `_resolve_mask_bounds`: `(start, end, mu)`.
-fn resolve_mask_bounds(distance: &[f64], sr_adj: &[f64], mask_method: &str) -> Result<(usize, usize, Option<f64>), String> {
+fn resolve_mask_bounds(
+    distance: &[f64],
+    sr_adj: &[f64],
+    mask_method: &str,
+) -> Result<(usize, usize, Option<f64>), String> {
     let n = distance.len();
     let method = mask_method.to_lowercase();
     if method == "all" || n < 3 {
@@ -516,7 +601,8 @@ fn resolve_mask_bounds(distance: &[f64], sr_adj: &[f64], mask_method: &str) -> R
     match fit_shear_profile(distance, sr_adj, "gauss2") {
         Ok(fit) => {
             let (mu, sig) = (fit.mu, fit.sigma);
-            let inside: Vec<usize> = (0..n).filter(|&i| distance[i] >= mu - n_std * sig && distance[i] <= mu + n_std * sig).collect();
+            let inside: Vec<usize> =
+                (0..n).filter(|&i| distance[i] >= mu - n_std * sig && distance[i] <= mu + n_std * sig).collect();
             if let (Some(&first), Some(&last)) = (inside.first(), inside.last()) {
                 Ok((first, last, Some(mu)))
             } else {
@@ -527,24 +613,44 @@ fn resolve_mask_bounds(distance: &[f64], sr_adj: &[f64], mask_method: &str) -> R
     }
 }
 
+/// Strain and temperature along one path.
 #[derive(Clone, Debug)]
 pub struct Integration {
+    /// Shear rate without its baseline, in 1/s.
     pub shear_rate_adj: Vec<f64>,
+    /// The baseline: mean over the first and last 15 % of the path.
     pub sr_baseline: f64,
+    /// First point of the shear zone.
     pub mask_start: usize,
+    /// Last point of the shear zone.
     pub mask_end: usize,
+    /// Centre of the fitted Gaussian, if the zone was found that way.
     pub mu_gauss2: Option<f64>,
+    /// Strain added at each point.
     pub strain_increment: Vec<f64>,
+    /// Strain up to each point.
     pub strain_integrated: Vec<f64>,
+    /// Rise of the temperature at each point in K.
     pub dt: Vec<f64>,
+    /// Temperature at each point in K, at most the melting temperature.
     pub t_integrated: Vec<f64>,
+    /// The same as a share of the melting temperature.
     pub pct_tm: Vec<f64>,
 }
 
 /// `integrate_along_path`: baseline removal, shear-zone mask, strain and temperature integration along one path.
 #[allow(clippy::too_many_arguments)]
 pub fn integrate_along_path(
-    dist: &[f64], sr: &[f64], vmag: &[f64], material: &Material, tau: f64, tr: f64, ti: f64, mask_method: &str, tqc: f64, t_melt: Option<f64>,
+    dist: &[f64],
+    sr: &[f64],
+    vmag: &[f64],
+    material: &Material,
+    tau: f64,
+    tr: f64,
+    ti: f64,
+    mask_method: &str,
+    tqc: f64,
+    t_melt: Option<f64>,
     t_init: Option<f64>,
 ) -> Result<Integration, String> {
     let n = dist.len();
@@ -628,24 +734,60 @@ pub fn integrate_along_path(
 
 // --- run_single_polyline ------------------------------------------------------------------------------------------------------
 
+/// What [`run_single_polyline`] returns.
 #[derive(Clone, Debug)]
 pub struct SinglePolyline {
+    /// Forces and stresses on the shear plane.
     pub scalars: MerchantScalars,
+    /// Rise of the temperature by plastic work in K.
     pub tr: f64,
+    /// Temperature of the material that enters the zone in K.
     pub ti: f64,
+    /// Péclet number.
     pub pe: f64,
+    /// Strain and temperature along the path.
     pub integration: Integration,
+    /// Origin for a plot, as a distance along the path in m.
     pub x_shift_m: f64,
 }
 
+/// Strain and temperature along one path across the shear zone, from the mean shear rate and speed on it. `x_origin`
+/// puts the origin of a plot at the `mean` or the `peak` of the shear rate, or leaves it at the start.
 #[allow(clippy::too_many_arguments)]
 pub fn run_single_polyline(
-    dist: &[f64], sr_mean: &[f64], vmag_mean: &[f64], fc: f64, ff: f64, phi_deg: f64, w_m: f64, h_m: f64, v_avg: f64, ls_m: f64, gamma_dot_avg: f64,
-    material: &Material, tqc: f64, t_melt: Option<f64>, t_init: Option<f64>, mask_method: &str, x_origin: &str,
+    dist: &[f64],
+    sr_mean: &[f64],
+    vmag_mean: &[f64],
+    fc: f64,
+    ff: f64,
+    phi_deg: f64,
+    w_m: f64,
+    h_m: f64,
+    v_avg: f64,
+    ls_m: f64,
+    gamma_dot_avg: f64,
+    material: &Material,
+    tqc: f64,
+    t_melt: Option<f64>,
+    t_init: Option<f64>,
+    mask_method: &str,
+    x_origin: &str,
 ) -> Result<SinglePolyline, String> {
     let scalars = compute_merchant_scalars(fc, ff, phi_deg, w_m, h_m, v_avg, ls_m, gamma_dot_avg);
     let (tr, ti, pe) = solve_thermal_state(v_avg, ls_m, scalars.plastic_work, material, tqc, t_init);
-    let integration = integrate_along_path(dist, sr_mean, vmag_mean, material, scalars.tau, tr, ti, mask_method, tqc, t_melt, t_init)?;
+    let integration = integrate_along_path(
+        dist,
+        sr_mean,
+        vmag_mean,
+        material,
+        scalars.tau,
+        tr,
+        ti,
+        mask_method,
+        tqc,
+        t_melt,
+        t_init,
+    )?;
 
     let mut x_shift_m = 0.0;
     if x_origin == "mean" {
@@ -677,7 +819,17 @@ pub fn run_single_polyline(
 /// `interp2_linear` for a field of `rows x cols` samples (row-major) on the axes `x0..x1` (columns) and `y0..y1` (rows).
 /// Errors where NumPy would raise an `IndexError` (a NaN query coordinate, or a single row or column).
 #[allow(clippy::too_many_arguments)]
-pub fn interp2_linear(field: &[f64], rows: usize, cols: usize, x0: f64, x1: f64, y0: f64, y1: f64, xq: &[f64], yq: &[f64]) -> Result<Vec<f64>, String> {
+pub fn interp2_linear(
+    field: &[f64],
+    rows: usize,
+    cols: usize,
+    x0: f64,
+    x1: f64,
+    y0: f64,
+    y1: f64,
+    xq: &[f64],
+    yq: &[f64],
+) -> Result<Vec<f64>, String> {
     if field.len() != rows * cols {
         return Err("fallback: field size does not match its shape".into());
     }
@@ -705,7 +857,8 @@ pub fn interp2_linear(field: &[f64], rows: usize, cols: usize, x0: f64, x1: f64,
         let tx = fx_c - ix as f64;
         let ty = fy_c - iy as f64;
         let a = |r: usize, c: usize| field[r * cols + c];
-        let v = (1.0 - ty) * ((1.0 - tx) * a(iy, ix) + tx * a(iy, ix + 1)) + ty * ((1.0 - tx) * a(iy + 1, ix) + tx * a(iy + 1, ix + 1));
+        let v = (1.0 - ty) * ((1.0 - tx) * a(iy, ix) + tx * a(iy, ix + 1))
+            + ty * ((1.0 - tx) * a(iy + 1, ix) + tx * a(iy + 1, ix + 1));
         out.push(if in_b { v } else { f64::NAN });
     }
     Ok(out)
@@ -836,44 +989,75 @@ pub fn concave_hull_order(tri: &Delaunay, shrink: f64) -> Result<Vec<usize>, Str
 
 // --- run_field_analysis ----------------------------------------------------------------------------------------------------------------
 
+/// What [`run_field_analysis`] needs.
 pub struct FieldInputs<'a> {
     /// Paths as flattened `x0, y0, x1, y1, ...`.
     pub paths: &'a [&'a [f64]],
     /// Grid coordinates and fields, row-major `rows x cols`.
     pub rows: usize,
+    /// Columns of the grid.
     pub cols: usize,
+    /// Horizontal position of every grid point in px.
     pub x_grid: &'a [f64],
+    /// Vertical position of every grid point in px.
     pub y_grid: &'a [f64],
+    /// Shear rate in 1/s.
     pub sr_field: &'a [f64],
+    /// Speed in m/s.
     pub speed_field: &'a [f64],
+    /// Which grid points lie in the material.
     pub valid_mask: &'a [bool],
+    /// Cutting force in N.
     pub fc: f64,
+    /// Feed force in N.
     pub ff: f64,
+    /// Shear angle in degrees.
     pub phi_deg: f64,
+    /// Width of cut in m.
     pub w_m: f64,
+    /// Uncut chip thickness in m.
     pub h_m: f64,
+    /// Mean speed in m/s.
     pub v_avg: f64,
+    /// Thickness of the shear zone in m.
     pub ls_m: f64,
+    /// Mean shear rate in 1/s.
     pub gamma_dot_avg: f64,
+    /// Workpiece.
     pub material: &'a Material,
+    /// Share of the plastic work that turns into heat (Taylor–Quinney).
     pub tqc: f64,
+    /// Melting temperature in K, instead of that of the material.
     pub t_melt: Option<f64>,
+    /// Temperature before the cut in K, instead of that of the material.
     pub t_init: Option<f64>,
+    /// How to bound the shear zone: `all`, `changepoints`, `gauss2_1s`, `gauss2_2s` or `gauss2_3s`.
     pub mask_method: &'a str,
+    /// How to spread the results over the grid: `nearest` or linear between the points.
     pub grid_interp: &'a str,
+    /// Size of a pixel in m.
     pub pixel_size_m: f64,
+    /// Threads.
     pub workers: usize,
 }
 
+/// Strain and temperature over the whole shear zone.
 pub struct FieldResult {
+    /// Forces and stresses on the shear plane.
     pub scalars: MerchantScalars,
+    /// Rise of the temperature by plastic work in K.
     pub tr: f64,
+    /// Temperature of the material that enters the zone in K.
     pub ti: f64,
+    /// Péclet number.
     pub pe: f64,
+    /// Streamlines that were used.
     pub n_streamlines: usize,
     /// `None` when no streamline was usable (Python then returns no `hull_polygon` either).
     pub hull_polygon: Option<Vec<[f64; 2]>>,
+    /// Strain on the grid.
     pub strain_field: Vec<f64>,
+    /// Temperature on the grid in K.
     pub temp_field: Vec<f64>,
 }
 
@@ -899,11 +1083,18 @@ fn map_ordered<T: Sync, R: Send>(items: &[T], workers: usize, f: impl Fn(&T) -> 
 /// `run_field_analysis`: per-streamline integration, the concave hull of all streamline points and scattered
 /// interpolation of strain and temperature onto the PIV grid.
 pub fn run_field_analysis(inp: &FieldInputs) -> Result<FieldResult, String> {
-    let scalars = compute_merchant_scalars(inp.fc, inp.ff, inp.phi_deg, inp.w_m, inp.h_m, inp.v_avg, inp.ls_m, inp.gamma_dot_avg);
-    let (tr, ti, pe) = solve_thermal_state(inp.v_avg, inp.ls_m, scalars.plastic_work, inp.material, inp.tqc, inp.t_init);
+    let scalars =
+        compute_merchant_scalars(inp.fc, inp.ff, inp.phi_deg, inp.w_m, inp.h_m, inp.v_avg, inp.ls_m, inp.gamma_dot_avg);
+    let (tr, ti, pe) =
+        solve_thermal_state(inp.v_avg, inp.ls_m, scalars.plastic_work, inp.material, inp.tqc, inp.t_init);
     let (rows, cols) = (inp.rows, inp.cols);
     let size = rows * cols;
-    if inp.x_grid.len() != size || inp.y_grid.len() != size || inp.sr_field.len() != size || inp.speed_field.len() != size || inp.valid_mask.len() != size {
+    if inp.x_grid.len() != size
+        || inp.y_grid.len() != size
+        || inp.sr_field.len() != size
+        || inp.speed_field.len() != size
+        || inp.valid_mask.len() != size
+    {
         return Err("fallback: the grids, fields and mask need one shape".into());
     }
     // interp2_linear takes the axes from the first row of x_grid and the first column of y_grid
@@ -926,7 +1117,19 @@ pub fn run_field_analysis(inp: &FieldInputs) -> Result<FieldResult, String> {
             arc += (xs[i] - xs[i - 1]).hypot(ys[i] - ys[i - 1]);
             dist[i] = arc * inp.pixel_size_m;
         }
-        let integ = integrate_along_path(&dist, &sr, &spd, inp.material, scalars.tau, tr, ti, inp.mask_method, inp.tqc, inp.t_melt, inp.t_init)?;
+        let integ = integrate_along_path(
+            &dist,
+            &sr,
+            &spd,
+            inp.material,
+            scalars.tau,
+            tr,
+            ti,
+            inp.mask_method,
+            inp.tqc,
+            inp.t_melt,
+            inp.t_init,
+        )?;
         Ok(Some(PathResult { xs, ys, strain: integ.strain_integrated, temp: integ.t_integrated }))
     };
     let outcomes = map_ordered(&usable, inp.workers, per_path);
@@ -954,7 +1157,9 @@ pub fn run_field_analysis(inp: &FieldInputs) -> Result<FieldResult, String> {
 
     // np.unique(coords[::-1], axis=0, return_index=True): keep the last occurrence of every (x, y), in original order
     let mut by_coord: Vec<usize> = (0..all_x.len()).collect();
-    by_coord.sort_by(|&a, &b| all_x[a].partial_cmp(&all_x[b]).unwrap().then_with(|| all_y[a].partial_cmp(&all_y[b]).unwrap()));
+    by_coord.sort_by(|&a, &b| {
+        all_x[a].partial_cmp(&all_x[b]).unwrap().then_with(|| all_y[a].partial_cmp(&all_y[b]).unwrap())
+    });
     let mut keep = Vec::new();
     for w in 0..by_coord.len() {
         let i = by_coord[w];
@@ -1009,7 +1214,16 @@ pub fn run_field_analysis(inp: &FieldInputs) -> Result<FieldResult, String> {
         }
     }
 
-    Ok(FieldResult { scalars, tr, ti, pe, n_streamlines: n_ok, hull_polygon: Some(hull_poly), strain_field, temp_field })
+    Ok(FieldResult {
+        scalars,
+        tr,
+        ti,
+        pe,
+        n_streamlines: n_ok,
+        hull_polygon: Some(hull_poly),
+        strain_field,
+        temp_field,
+    })
 }
 
 #[cfg(test)]
@@ -1054,7 +1268,9 @@ mod tests {
     fn bilinear_interpolation_of_a_plane() {
         let (rows, cols) = (4, 5);
         let field: Vec<f64> = (0..rows * cols).map(|i| 2.0 * (i % cols) as f64 + 3.0 * (i / cols) as f64).collect();
-        let out = interp2_linear(&field, rows, cols, 10.0, 14.0, 0.0, 3.0, &[10.5, 14.0, 9.0, 12.0], &[1.25, 3.0, 1.0, 5.0]).unwrap();
+        let out =
+            interp2_linear(&field, rows, cols, 10.0, 14.0, 0.0, 3.0, &[10.5, 14.0, 9.0, 12.0], &[1.25, 3.0, 1.0, 5.0])
+                .unwrap();
         assert!((out[0] - (2.0 * 0.5 + 3.0 * 1.25)).abs() < 1e-14);
         assert!((out[1] - (2.0 * 4.0 + 9.0)).abs() < 1e-14);
         assert!(out[2].is_nan() && out[3].is_nan());

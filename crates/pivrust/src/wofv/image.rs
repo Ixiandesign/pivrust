@@ -5,12 +5,19 @@ use crate::numerics::filters::reflect_index;
 pub use crate::numerics::spline::reflect;
 use crate::numerics::spline::BicubicSpline;
 
-const LOW_PASS: [[f64; 3]; 3] = [[1.0 / 16.0, 2.0 / 16.0, 1.0 / 16.0], [2.0 / 16.0, 4.0 / 16.0, 2.0 / 16.0], [1.0 / 16.0, 2.0 / 16.0, 1.0 / 16.0]];
+const LOW_PASS: [[f64; 3]; 3] =
+    [[1.0 / 16.0, 2.0 / 16.0, 1.0 / 16.0], [2.0 / 16.0, 4.0 / 16.0, 2.0 / 16.0], [1.0 / 16.0, 2.0 / 16.0, 1.0 / 16.0]];
 
 /// `stretchlim(image, [lower upper])` for 8 and 16 bit grey images, given the number of grey levels (`bins`) and the
 /// image's pixels: the intensities, as fractions of the full range, below which `lower` and above which `1 - upper` of
 /// the pixels lie.
-pub fn stretch_limits(pixels: impl Iterator<Item = u32>, count: usize, bins: usize, lower: f64, upper: f64) -> [f64; 2] {
+pub fn stretch_limits(
+    pixels: impl Iterator<Item = u32>,
+    count: usize,
+    bins: usize,
+    lower: f64,
+    upper: f64,
+) -> [f64; 2] {
     let mut histogram = vec![0u64; bins];
     for p in pixels {
         histogram[p as usize] += 1;
@@ -105,7 +112,7 @@ pub fn clahe(image: &[u8], rows: usize, cols: usize, tile_px: usize, clip_limit:
 /// scaled to whole grey levels 0 .. 255.
 fn tile_mappings(padded: &[u8], pcols: usize, tiles: [usize; 2], sides: [usize; 2], clip_limit: f64) -> Vec<f64> {
     let pixels = sides[0] * sides[1];
-    let floor_limit = (pixels + 255) / 256;
+    let floor_limit = pixels.div_ceil(256);
     let limit = floor_limit + (clip_limit * (pixels - floor_limit) as f64 + 0.5) as usize;
     let scale = 255.0 / pixels as f64;
     let mut mappings = vec![0.0; tiles[0] * tiles[1] * 256];
@@ -196,13 +203,19 @@ fn blur(image: &[f64], rows: usize, cols: usize) -> Vec<f64> {
 
 /// `GenerateImPyramid(image, levels, struct('Flag', true, 'Type', 'spline'))`: each level is the previous one, blurred
 /// with a 3 x 3 binomial kernel (zero padded), sampled by a cubic spline half a pixel inside, every second pixel.
-pub fn generate_pyramid(image: &[f64], rows: usize, cols: usize, levels: usize, mode: Evaluator) -> Result<Vec<Level>, String> {
+pub fn generate_pyramid(
+    image: &[f64],
+    rows: usize,
+    cols: usize,
+    levels: usize,
+    mode: Evaluator,
+) -> Result<Vec<Level>, String> {
     let mut pyramid = vec![Level { rows, cols, data: image.to_vec() }];
     for _ in 1..levels {
         let last = pyramid.last().unwrap();
         let (r, c) = (last.rows, last.cols);
         let blurred = blur(&last.data, r, c);
-        let (out_rows, out_cols) = ((r - 1 + 1) / 2, (c - 1 + 1) / 2); // len(arange(1, r, 2))
+        let (out_rows, out_cols) = ((r - 1).div_ceil(2), (c - 1).div_ceil(2)); // len(arange(1, r, 2))
         let at = |k: usize| (2 * k + 1) as f64 + 0.5;
         let data = match mode {
             Evaluator::Cells => {
@@ -226,7 +239,13 @@ pub fn generate_pyramid(image: &[f64], rows: usize, cols: usize, levels: usize, 
 
 /// `imresize(field, [rows columns], 'bilinear')` for enlarging (edge pixels repeated). A field shrunk to a smaller size
 /// is only supported when it is all zero, which is the starting guess of `BayesPyd_sub.m`.
-pub fn resize_bilinear(field: &[f64], from_rows: usize, from_cols: usize, rows: usize, cols: usize) -> Result<Vec<f64>, String> {
+pub fn resize_bilinear(
+    field: &[f64],
+    from_rows: usize,
+    from_cols: usize,
+    rows: usize,
+    cols: usize,
+) -> Result<Vec<f64>, String> {
     if (rows, cols) == (from_rows, from_cols) {
         return Ok(field.to_vec());
     }
@@ -315,7 +334,16 @@ impl SplineImage {
 
     /// `warpS(interpolant, flow, Grid)` over an `n x m` grid: the image sampled at (row, column) minus the flow, with
     /// mirrored edges; `flow0` moves rows (down is positive), `flow1` columns. `sign` is `1.0` or `-1.0`.
-    pub fn warp(&self, mode: Evaluator, flow0: &[f64], flow1: &[f64], sign: f64, rows: usize, cols: usize, out: &mut [f64]) {
+    pub fn warp(
+        &self,
+        mode: Evaluator,
+        flow0: &[f64],
+        flow1: &[f64],
+        sign: f64,
+        rows: usize,
+        cols: usize,
+        out: &mut [f64],
+    ) {
         let (last_r, last_c) = ((rows + 1) as f64, (cols + 1) as f64);
         for i in 0..rows {
             let ri = (i + 1) as f64;
@@ -325,7 +353,8 @@ impl SplineImage {
                 Evaluator::Cells => self.spline.warp_row(ri, down, right, sign, (last_r, last_c), &mut out[range]),
                 Evaluator::Fitpack => {
                     for (j, value) in out[range].iter_mut().enumerate() {
-                        let (r, c) = (reflect(ri - sign * down[j], last_r), reflect((j + 1) as f64 - sign * right[j], last_c));
+                        let (r, c) =
+                            (reflect(ri - sign * down[j], last_r), reflect((j + 1) as f64 - sign * right[j], last_c));
                         *value = self.evaluate(mode, r, c);
                     }
                 }
@@ -344,7 +373,7 @@ mod tests {
         let l = stretch_limits(pixels.iter().copied(), 256, 256, 0.01, 0.99);
         // cumulative fraction (k + 1) / 256 > 0.01 first at k = 2; >= 0.99 first at k = 253 (254/256 = 0.992)
         assert_eq!(l, [2.0 / 255.0, 253.0 / 255.0]);
-        let flat = stretch_limits(std::iter::repeat(7u32).take(100), 100, 256, 0.01, 0.99);
+        let flat = stretch_limits(std::iter::repeat_n(7u32, 100), 100, 256, 0.01, 0.99);
         assert_eq!(flat, [0.0, 1.0]);
     }
 
@@ -392,7 +421,7 @@ mod tests {
             assert!((out[3 * 8 + j] - want).abs() < 1e-12);
         }
         assert!(resize_bilinear(&field, 4, 4, 2, 2).is_err());
-        assert_eq!(resize_bilinear(&vec![0.0; 16], 4, 4, 2, 2).unwrap(), vec![0.0; 4]);
+        assert_eq!(resize_bilinear(&[0.0; 16], 4, 4, 2, 2).unwrap(), vec![0.0; 4]);
     }
 
     #[test]

@@ -3,7 +3,8 @@ use pivrust::synthetic::{flow, Scene};
 use pivrust::{piv, Image};
 
 fn pair(density: f64, diameter: f64, shift: f64) -> (Image, Image) {
-    Scene { width: 512, height: 512, density, diameter, noise: 0.01, ..Scene::default() }.render(flow::uniform(shift, 0.0))
+    Scene { width: 512, height: 512, density, diameter, noise: 0.01, ..Scene::default() }
+        .render(flow::uniform(shift, 0.0))
 }
 
 #[test]

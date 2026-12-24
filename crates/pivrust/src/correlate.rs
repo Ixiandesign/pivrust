@@ -93,7 +93,11 @@ impl Plane {
     pub fn at(&self, dx: i32, dy: i32) -> f32 {
         let half = (self.size / 2) as i32;
         let value = self.data[(dy + half) as usize * self.size + (dx + half) as usize];
-        if self.energy > 0.0 { (f64::from(value) / self.energy) as f32 } else { 0.0 }
+        if self.energy > 0.0 {
+            (f64::from(value) / self.energy) as f32
+        } else {
+            0.0
+        }
     }
 
     /// Multiply with another plane point by point, for repeated correlation (Hart 2000): a peak survives only where
@@ -196,12 +200,20 @@ pub fn subpixel_peak(z: &[f32; 9], fit: SubPixel) -> (f64, f64) {
     let axis = |a: f64, b: f64, c: f64| {
         let parabola = |a: f64, b: f64, c: f64| {
             let d = (a - c) / (2.0 * (a - 2.0 * b + c));
-            if ok(d) { d } else { 0.0 }
+            if ok(d) {
+                d
+            } else {
+                0.0
+            }
         };
         match fit {
             SubPixel::Centroid => {
                 let d = (c - a) / (a + b + c);
-                if ok(d) { d } else { 0.0 }
+                if ok(d) {
+                    d
+                } else {
+                    0.0
+                }
             }
             SubPixel::Parabola => parabola(a, b, c),
             SubPixel::Gauss | SubPixel::Gauss2d if a > 0.0 && b > 0.0 && c > 0.0 => parabola(a.ln(), b.ln(), c.ln()),
@@ -364,7 +376,8 @@ impl Correlator {
                 let mut product = a.conj() * b;
                 if let Some(spectrum) = &self.spectrum {
                     let length = product.norm();
-                    product = if length > 1e-12 { product * (spectrum[here] / length) } else { Complex32::new(0.0, 0.0) };
+                    product =
+                        if length > 1e-12 { product * (spectrum[here] / length) } else { Complex32::new(0.0, 0.0) };
                 }
                 self.turned[here] = product;
                 self.turned[there] = product.conj();

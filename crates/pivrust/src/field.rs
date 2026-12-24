@@ -129,7 +129,11 @@ impl VectorField {
     /// Signed distance between columns and between rows; 1 along a direction with a single point.
     pub fn spacing(&self) -> (f64, f64) {
         let step = |axis: &[f64]| {
-            if axis.len() > 1 { (axis[axis.len() - 1] - axis[0]) / (axis.len() - 1) as f64 } else { 1.0 }
+            if axis.len() > 1 {
+                (axis[axis.len() - 1] - axis[0]) / (axis.len() - 1) as f64
+            } else {
+                1.0
+            }
         };
         (step(&self.x), step(&self.y))
     }

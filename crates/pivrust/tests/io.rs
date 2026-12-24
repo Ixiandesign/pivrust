@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use pivrust::io::{frame_count, read_field, read_frame, read_image, write_field, write_image, Column, Depth, FieldFormat};
+use pivrust::io::{
+    frame_count, read_field, read_frame, read_image, write_field, write_image, Column, Depth, FieldFormat,
+};
 use pivrust::{Error, Image, Status, VectorField};
 
 fn place(name: &str) -> PathBuf {
@@ -21,17 +23,31 @@ fn field() -> VectorField {
 
 /// Equality in which `NaN` equals `NaN`.
 fn same(a: &VectorField, b: &VectorField) -> bool {
-    let wide = |v: &[f64], w: &[f64]| v.len() == w.len() && v.iter().zip(w).all(|(p, q)| p == q || p.is_nan() && q.is_nan());
-    let slim = |v: &[f32], w: &[f32]| v.len() == w.len() && v.iter().zip(w).all(|(p, q)| p == q || p.is_nan() && q.is_nan());
-    a.x == b.x && a.y == b.y && a.status == b.status && a.units == b.units && wide(&a.u, &b.u) && wide(&a.v, &b.v)
-        && slim(&a.correlation, &b.correlation) && slim(&a.peak_ratio, &b.peak_ratio)
-        && slim(&a.uncertainty_u, &b.uncertainty_u) && slim(&a.uncertainty_v, &b.uncertainty_v)
+    let wide =
+        |v: &[f64], w: &[f64]| v.len() == w.len() && v.iter().zip(w).all(|(p, q)| p == q || p.is_nan() && q.is_nan());
+    let slim =
+        |v: &[f32], w: &[f32]| v.len() == w.len() && v.iter().zip(w).all(|(p, q)| p == q || p.is_nan() && q.is_nan());
+    a.x == b.x
+        && a.y == b.y
+        && a.status == b.status
+        && a.units == b.units
+        && wide(&a.u, &b.u)
+        && wide(&a.v, &b.v)
+        && slim(&a.correlation, &b.correlation)
+        && slim(&a.peak_ratio, &b.peak_ratio)
+        && slim(&a.uncertainty_u, &b.uncertainty_u)
+        && slim(&a.uncertainty_v, &b.uncertainty_v)
 }
 
 #[test]
 fn images_survive_a_round_trip_at_their_depth() {
     let image = Image::from_fn(37, 21, |x, y| (x * 40 + y * 7) as f32 / 2000.0);
-    for (name, depth, step) in [("a.png", Depth::Eight, 255.0), ("a16.png", Depth::Sixteen, 65535.0), ("a.tif", Depth::Sixteen, 65535.0), ("a.bmp", Depth::Eight, 255.0)] {
+    for (name, depth, step) in [
+        ("a.png", Depth::Eight, 255.0),
+        ("a16.png", Depth::Sixteen, 65535.0),
+        ("a.tif", Depth::Sixteen, 65535.0),
+        ("a.bmp", Depth::Eight, 255.0),
+    ] {
         write_image(&place(name), &image, depth).unwrap();
         let back = read_image(&place(name)).unwrap();
         assert_eq!((back.width(), back.height()), (37, 21));
@@ -87,7 +103,11 @@ fn text_files_of_other_tools_are_read() {
     assert_eq!((f.columns(), f.rows(), f.u[2], f.v[3]), (2, 2, 1.25, 3.0));
     assert_eq!(f.status[1], Status::Rejected);
     // OpenPIV writes tabs and the top row last; a point may be missing
-    std::fs::write(&path, "# x y u v flags mask\n1.0\t24.0\t0.5\t0.25\t0\t0\n1.0\t8.0\t0.75\t0.5\t0\t0\n3.0\t8.0\t1\t2\t0\t0\n").unwrap();
+    std::fs::write(
+        &path,
+        "# x y u v flags mask\n1.0\t24.0\t0.5\t0.25\t0\t0\n1.0\t8.0\t0.75\t0.5\t0\t0\n3.0\t8.0\t1\t2\t0\t0\n",
+    )
+    .unwrap();
     let f = read_field(&path).unwrap();
     assert_eq!((f.y.clone(), f.x.clone()), (vec![24.0, 8.0], vec![1.0, 3.0]));
     assert!(f.u[1].is_nan() && f.u[3] == 1.0);
@@ -106,8 +126,13 @@ fn every_format_is_chosen_by_its_extension_and_written() {
     let speed = field().magnitude();
     let extra = [Column { name: "speed", unit: "px/pair", values: &speed }];
     let starts: [(&str, &[u8]); 7] = [
-        ("csv", b"# pivrust"), ("dat", b"TITLE"), ("vtk", b"# vtk DataFile"), ("mat", b"MATLAB 5.0 MAT-file"),
-        ("npz", b"PK\x03\x04"), ("nc", b"CDF\x01"), ("json", b"{"),
+        ("csv", b"# pivrust"),
+        ("dat", b"TITLE"),
+        ("vtk", b"# vtk DataFile"),
+        ("mat", b"MATLAB 5.0 MAT-file"),
+        ("npz", b"PK\x03\x04"),
+        ("nc", b"CDF\x01"),
+        ("json", b"{"),
     ];
     for (extension, start) in starts {
         let path = place(&format!("all.{extension}"));
@@ -127,7 +152,18 @@ fn a_tiff_with_a_colour_table_is_read_through_the_table() {
         [&tag.to_le_bytes()[..], &kind.to_le_bytes(), &count.to_le_bytes(), &value.to_le_bytes()].concat()
     };
     let (width, height) = (3u32, 2u32);
-    let entries = [(256, 4, 1, width), (257, 4, 1, height), (258, 3, 1, 8), (259, 3, 1, 1), (262, 3, 1, 3), (273, 4, 1, 200), (277, 3, 1, 1), (278, 4, 1, height), (279, 4, 1, 6), (320, 3, 768, 300)];
+    let entries = [
+        (256, 4, 1, width),
+        (257, 4, 1, height),
+        (258, 3, 1, 8),
+        (259, 3, 1, 1),
+        (262, 3, 1, 3),
+        (273, 4, 1, 200),
+        (277, 3, 1, 1),
+        (278, 4, 1, height),
+        (279, 4, 1, 6),
+        (320, 3, 768, 300),
+    ];
     let mut file = b"II\x2a\0\x08\0\0\0".to_vec();
     file.extend((entries.len() as u16).to_le_bytes());
     entries.iter().for_each(|(tag, kind, count, value)| file.extend(entry(*tag, *kind, *count, *value)));

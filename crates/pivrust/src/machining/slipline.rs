@@ -19,8 +19,11 @@ use crate::machining::shear::{self, matlab_round};
 /// What the slip-line code takes from `fit_shear_profile`: the centre and the two widths (`sigma_lo`, `sigma_hi`).
 #[derive(Clone, Copy, Debug)]
 pub struct ShearFit {
+    /// Centre.
     pub mu: f64,
+    /// Standard deviation before the centre.
     pub sigma_lo: f64,
+    /// Standard deviation after the centre.
     pub sigma_hi: f64,
 }
 
@@ -30,7 +33,11 @@ pub type FitFn = dyn Fn(&[f64], &[f64], &str) -> Result<ShearFit, String> + Sync
 
 /// The fit of `shear_integration.fit_shear_profile` ([`crate::machining::shear::fit_shear_profile`]) as the slip-line code uses it.
 pub fn default_fit(distance: &[f64], sr_adj: &[f64], mode: &str) -> Result<ShearFit, String> {
-    shear::fit_shear_profile(distance, sr_adj, mode).map(|f| ShearFit { mu: f.mu, sigma_lo: f.sigma_lo, sigma_hi: f.sigma_hi })
+    shear::fit_shear_profile(distance, sr_adj, mode).map(|f| ShearFit {
+        mu: f.mu,
+        sigma_lo: f.sigma_lo,
+        sigma_hi: f.sigma_hi,
+    })
 }
 
 /// Python's `max(a, b)` of two floats (`a` unless `b > a`).
@@ -48,14 +55,23 @@ fn pmax(a: f64, b: f64) -> f64 {
 /// A streamline with a valid fit (`_slipline_fit_worker`'s record).
 #[derive(Clone, Debug)]
 pub struct Record {
+    /// Centre of the shear zone, as a distance along the streamline in m.
     pub mu: f64,
+    /// Mean standard deviation of the two sides in m.
     pub sigma: f64,
+    /// Standard deviation before the centre in m.
     pub sigma_lo: f64,
+    /// Standard deviation after the centre in m.
     pub sigma_hi: f64,
+    /// Start of the shear zone: three standard deviations before the centre.
     pub lo: f64,
+    /// End of the shear zone: three standard deviations after the centre.
     pub hi: f64,
+    /// Distance along the streamline in m.
     pub d: Vec<f64>,
+    /// Horizontal positions in px.
     pub xs: Vec<f64>,
+    /// Vertical positions in px.
     pub ys: Vec<f64>,
 }
 
@@ -68,7 +84,14 @@ fn nanmean(values: &[f64]) -> f64 {
 
 /// `_slipline_fit_worker`: the fit record of one streamline (`d` the distance along it, `sr` the shear rate on it), or
 /// `None` when the profile has too few points, the fit fails or its widths are not usable.
-pub fn slipline_fit_worker(xs: &[f64], ys: &[f64], d: &[f64], sr: &[f64], fit_mode: &str, fit: &FitFn) -> Option<Record> {
+pub fn slipline_fit_worker(
+    xs: &[f64],
+    ys: &[f64],
+    d: &[f64],
+    sr: &[f64],
+    fit_mode: &str,
+    fit: &FitFn,
+) -> Option<Record> {
     let n = d.len();
     let n_tail = 3.max(matlab_round(0.15 * n as f64)) as usize;
     // tail = concat(sr[:n_tail], sr[max(n - n_tail, 0):])
@@ -94,7 +117,17 @@ pub fn slipline_fit_worker(xs: &[f64], ys: &[f64], d: &[f64], sr: &[f64], fit_mo
         return None;
     }
     mu = if hi < pmax(mu, lo) { hi } else { pmax(mu, lo) }; // min(max(mu, lo), hi)
-    Some(Record { mu, sigma: 0.5 * (s_lo + s_hi), sigma_lo: s_lo, sigma_hi: s_hi, lo, hi, d: d.to_vec(), xs: xs.to_vec(), ys: ys.to_vec() })
+    Some(Record {
+        mu,
+        sigma: 0.5 * (s_lo + s_hi),
+        sigma_lo: s_lo,
+        sigma_hi: s_hi,
+        lo,
+        hi,
+        d: d.to_vec(),
+        xs: xs.to_vec(),
+        ys: ys.to_vec(),
+    })
 }
 
 /// `_interp1_extrap`: `np.interp` with linear extrapolation beyond both ends (MATLAB `interp1(..., "extrap")`).
@@ -139,20 +172,30 @@ fn remainder(a: f64, b: f64) -> f64 {
 /// One YY' curve: the point at fraction `p` of every streamline's fitted band, and the angle of the curve there.
 #[derive(Clone, Debug)]
 pub struct YyCurve {
+    /// Place across the shear zone, from 0 at its start to 1 at its end.
     pub p: f64,
+    /// Horizontal positions in px, one per streamline.
     pub x: Vec<f64>,
+    /// Vertical positions in px, one per streamline.
     pub y: Vec<f64>,
+    /// Direction of the curve in degrees, 0 to 180.
     pub angle_deg: Vec<f64>,
 }
 
+/// Slip lines in the shear zone.
 #[derive(Clone, Debug)]
 pub struct SliplineField {
     /// Each curve as `[x, y]` rows.
     pub xx_curves: Vec<Vec<[f64; 2]>>,
+    /// Curves along the shear zone, across the streamlines.
     pub yy_curves: Vec<YyCurve>,
+    /// Place of each of these curves across the zone, from 0 to 1.
     pub percentages: Vec<f64>,
+    /// Streamlines with a usable fit.
     pub valid_idx: Vec<usize>,
+    /// Streamlines without.
     pub failed_idx: Vec<usize>,
+    /// The fits.
     pub records: Vec<Record>,
 }
 
@@ -170,8 +213,15 @@ pub enum FieldError {
 /// regular axes `x_ax` and `y_ax`).
 #[allow(clippy::too_many_arguments)]
 pub fn compute_slipline_field(
-    paths: &[(usize, Vec<f64>, Vec<f64>)], pre_failed: &[usize], x_ax: &[f64], y_ax: &[f64], field: &[f64], pixel_size_m: f64, fit_mode: &str,
-    workers: usize, fit: &FitFn,
+    paths: &[(usize, Vec<f64>, Vec<f64>)],
+    pre_failed: &[usize],
+    x_ax: &[f64],
+    y_ax: &[f64],
+    field: &[f64],
+    pixel_size_m: f64,
+    fit_mode: &str,
+    workers: usize,
+    fit: &FitFn,
 ) -> Result<SliplineField, FieldError> {
     let (rows, cols) = (y_ax.len(), x_ax.len());
     let (x0, x1, y0, y1) = (x_ax[0], x_ax[cols - 1], y_ax[0], y_ax[rows - 1]);
@@ -265,25 +315,40 @@ pub fn compute_slipline_field(
 
 // --- traction ----------------------------------------------------------------------------------------------------------------
 
+/// Stresses extrapolated from the shear plane into the shear zone.
 #[derive(Clone, Debug)]
 pub struct Traction {
+    /// Mean direction of the middle curve in degrees.
     pub phi_deg: f64,
+    /// Force along the shear plane in N.
     pub fs: f64,
+    /// Force normal to it in N.
     pub fn_: f64,
+    /// Length of the shear plane in m.
     pub l_m: f64,
+    /// Its area in m².
     pub area_m2: f64,
+    /// Shear stress on the plane in MPa.
     pub tau_max_mpa: f64,
+    /// Normal stress on the plane in MPa.
     pub sigma_mean_mpa: f64,
     /// `n_streamlines x n_yy` row-major.
     pub psi_field_deg: Vec<f64>,
+    /// Normal stress in MPa, laid out alike.
     pub sigma_field_mpa: Vec<f64>,
+    /// Shear stress in MPa, laid out alike.
     pub tau_field_mpa: Vec<f64>,
 }
 
 /// `compute_slipline_traction` for the YY' curves given as `(x, y, angle_deg)` triples, each as long as
 /// `n_streamlines`.
 pub fn compute_slipline_traction(
-    n_streamlines: usize, curves: &[(&[f64], &[f64], &[f64])], fc: f64, ff: f64, w_m: f64, pixel_size_m: f64,
+    n_streamlines: usize,
+    curves: &[(&[f64], &[f64], &[f64])],
+    fc: f64,
+    ff: f64,
+    w_m: f64,
+    pixel_size_m: f64,
 ) -> Traction {
     let n_yy = curves.len();
     let mid = n_yy / 2;
@@ -313,7 +378,18 @@ pub fn compute_slipline_traction(
             tau_field[i * n_yy + pj] = tau_max_mpa * (2.0 * psi).cos();
         }
     }
-    Traction { phi_deg, fs, fn_: fnn, l_m, area_m2, tau_max_mpa, sigma_mean_mpa, psi_field_deg: psi_field, sigma_field_mpa: sigma_field, tau_field_mpa: tau_field }
+    Traction {
+        phi_deg,
+        fs,
+        fn_: fnn,
+        l_m,
+        area_m2,
+        tau_max_mpa,
+        sigma_mean_mpa,
+        psi_field_deg: psi_field,
+        sigma_field_mpa: sigma_field,
+        tau_field_mpa: tau_field,
+    }
 }
 
 #[cfg(test)]
@@ -381,7 +457,14 @@ mod tests {
         // streamlines are horizontal, the YY' curves vertical: angle 90 degrees on the interior
         let mid = &slf.yy_curves[5];
         assert!(mid.angle_deg.iter().all(|a| (a - 90.0).abs() < 1e-6), "{:?}", mid.angle_deg);
-        let tr = compute_slipline_traction(12, &slf.yy_curves.iter().map(|c| (&c.x[..], &c.y[..], &c.angle_deg[..])).collect::<Vec<_>>(), 100.0, 40.0, 3e-3, 1e-6);
+        let tr = compute_slipline_traction(
+            12,
+            &slf.yy_curves.iter().map(|c| (&c.x[..], &c.y[..], &c.angle_deg[..])).collect::<Vec<_>>(),
+            100.0,
+            40.0,
+            3e-3,
+            1e-6,
+        );
         assert!((tr.phi_deg - 90.0).abs() < 1e-6);
         assert!((tr.fs - (-40.0)).abs() < 1e-6 && (tr.fn_ - 100.0).abs() < 1e-6);
     }

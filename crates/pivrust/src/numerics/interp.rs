@@ -47,7 +47,7 @@ pub fn interp(x: f64, xp: &[f64], fp: &[f64]) -> f64 {
     if x == xp[j] {
         return fp[j]; // as NumPy does: a NaN or infinite next value does not reach a query on a node
     }
-    let slope =(fp[j + 1] - fp[j]) / (xp[j + 1] - xp[j]);
+    let slope = (fp[j + 1] - fp[j]) / (xp[j + 1] - xp[j]);
     let mut result = slope * (x - xp[j]) + fp[j];
     if result.is_nan() {
         result = slope * (x - xp[j + 1]) + fp[j + 1];

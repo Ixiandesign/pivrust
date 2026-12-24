@@ -39,7 +39,13 @@ fn maximum(a: f64, b: f64) -> f64 {
 }
 
 /// Minimize `func` over `[x1, x2]` to `xatol` in x, with at most `maxiter` evaluations (SciPy's default is 500).
-pub fn minimize_scalar_bounded(mut func: impl FnMut(f64) -> f64, x1: f64, x2: f64, xatol: f64, maxiter: usize) -> Result<Bounded, String> {
+pub fn minimize_scalar_bounded(
+    mut func: impl FnMut(f64) -> f64,
+    x1: f64,
+    x2: f64,
+    xatol: f64,
+    maxiter: usize,
+) -> Result<Bounded, String> {
     if !(x1.is_finite() && x2.is_finite()) {
         return Err("Optimization bounds must be finite scalars.".into());
     }

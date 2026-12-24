@@ -33,7 +33,10 @@ impl Image {
     /// If the image is empty or `data` does not hold `width * height` values.
     pub fn new(width: usize, height: usize, data: Vec<f32>) -> Result<Self> {
         if width == 0 || height == 0 || data.len() != width * height {
-            return Err(Error::Size(format!("an image of {width} x {height} pixels cannot hold {} values", data.len())));
+            return Err(Error::Size(format!(
+                "an image of {width} x {height} pixels cannot hold {} values",
+                data.len()
+            )));
         }
         Ok(Self { width, height, data })
     }
@@ -102,7 +105,10 @@ impl Image {
     /// If the region is empty or reaches outside the image.
     pub fn crop(&self, roi: Roi) -> Result<Self> {
         if roi.width == 0 || roi.height == 0 || roi.x + roi.width > self.width || roi.y + roi.height > self.height {
-            return Err(Error::Size(format!("the region {roi:?} is outside the {} x {} image", self.width, self.height)));
+            return Err(Error::Size(format!(
+                "the region {roi:?} is outside the {} x {} image",
+                self.width, self.height
+            )));
         }
         let rows = (roi.y..roi.y + roi.height).flat_map(|y| self.row(y)[roi.x..roi.x + roi.width].iter().copied());
         Self::new(roi.width, roi.height, rows.collect())

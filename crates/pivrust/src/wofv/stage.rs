@@ -28,7 +28,8 @@ pub struct PairSettings {
 /// `patch`, halved until PIVlab can place it on a pair with this mask over the region; 0 when all is masked.
 /// `hidden` is `rows x cols` row-major.
 pub fn fitting_patch(hidden: &[bool], rows: usize, cols: usize, patch: usize) -> usize {
-    let visible_rows: Vec<usize> = (0..rows).filter(|&i| !hidden[i * cols..(i + 1) * cols].iter().all(|&h| h)).collect();
+    let visible_rows: Vec<usize> =
+        (0..rows).filter(|&i| !hidden[i * cols..(i + 1) * cols].iter().all(|&h| h)).collect();
     if visible_rows.is_empty() {
         return 0;
     }
@@ -52,15 +53,18 @@ fn six_digits(x: f64) -> f64 {
 /// contrast stretch limits (`limits_from`: the second image of the previous pair, or none for the first pair).
 #[allow(clippy::too_many_arguments)]
 pub fn analyze_pair(
-    first: &[u8], second: &[u8], material_first: &[bool], material_second: &[bool], rows: usize, cols: usize,
-    limits_from: Option<&[u8]>, settings: &PairSettings,
+    first: &[u8],
+    second: &[u8],
+    material_first: &[bool],
+    material_second: &[bool],
+    rows: usize,
+    cols: usize,
+    limits_from: Option<&[u8]>,
+    settings: &PairSettings,
 ) -> Result<(Vec<f32>, Vec<f32>), String> {
     let (width, height) = (cols - 1, rows - 1);
     if width.min(height) < SMALLEST_PATCH {
-        return Err(format!(
-            "The frame {cols}x{rows} is smaller than PIV needs ({} px each way).",
-            SMALLEST_PATCH + 1
-        ));
+        return Err(format!("The frame {cols}x{rows} is smaller than PIV needs ({} px each way).", SMALLEST_PATCH + 1));
     }
     let hidden: Vec<bool> = (0..rows * cols).map(|k| !(material_first[k] && material_second[k])).collect();
     let mut blank = Vec::with_capacity(height * width);
@@ -71,7 +75,8 @@ pub fn analyze_pair(
     if patch < SMALLEST_PATCH {
         return Ok((vec![f32::NAN; height * width], vec![f32::NAN; height * width]));
     }
-    let limits_of = |image: &[u8], upper: f64| stretch_limits(image.iter().map(|&p| p as u32), image.len(), 256, 0.01, upper);
+    let limits_of =
+        |image: &[u8], upper: f64| stretch_limits(image.iter().map(|&p| p as u32), image.len(), 256, 0.01, upper);
     let (low_a, high_a) = match limits_from {
         None => {
             let l = limits_of(first, FIRST_PAIR_UPPER_LIMIT);
@@ -92,8 +97,20 @@ pub fn analyze_pair(
     let as_double = |image: &[u8]| -> Vec<f64> { image.iter().map(|&p| p as f64 / 255.0).collect() };
     let ones = vec![1.0; height * width];
     let out = run_main(
-        &as_double(&equalized_first), &as_double(&equalized_second), &hidden, rows, cols, (1, 1, width, height), settings.eta,
-        &ones, width, None, PYRAMID_LEVELS, patch, settings.fill, settings.mode,
+        &as_double(&equalized_first),
+        &as_double(&equalized_second),
+        &hidden,
+        rows,
+        cols,
+        (1, 1, width, height),
+        settings.eta,
+        &ones,
+        width,
+        None,
+        PYRAMID_LEVELS,
+        patch,
+        settings.fill,
+        settings.mode,
     )?;
     let mut u: Vec<f32> = out.u.iter().map(|&v| v as f32).collect();
     let mut v: Vec<f32> = out.v.iter().map(|&x| x as f32).collect();
@@ -118,8 +135,14 @@ pub struct PairInputs<'a> {
 /// writing `u` and `v` (`pairs.len() x (rows - 1) x (cols - 1)`). The contrast limits of a pair come from the second
 /// image of the pair before it in `pairs`. `done` counts finished pairs; setting `cancel` stops the run early.
 pub fn run_pairs(
-    inputs: &PairInputs, pairs: &[usize], settings: &PairSettings, workers: usize, u: &mut [f32], v: &mut [f32],
-    done: &AtomicUsize, cancel: &AtomicBool,
+    inputs: &PairInputs,
+    pairs: &[usize],
+    settings: &PairSettings,
+    workers: usize,
+    u: &mut [f32],
+    v: &mut [f32],
+    done: &AtomicUsize,
+    cancel: &AtomicBool,
 ) -> Result<(), String> {
     let plane = (inputs.rows - 1) * (inputs.cols - 1);
     if u.len() != pairs.len() * plane || v.len() != u.len() {
@@ -136,10 +159,8 @@ pub fn run_pairs(
         .build()
         .map_err(|e| e.to_string())?;
     pool.install(|| {
-        u.par_chunks_mut(plane.max(1))
-            .zip(v.par_chunks_mut(plane.max(1)))
-            .enumerate()
-            .try_for_each(|(k, (out_u, out_v))| -> Result<(), String> {
+        u.par_chunks_mut(plane.max(1)).zip(v.par_chunks_mut(plane.max(1))).enumerate().try_for_each(
+            |(k, (out_u, out_v))| -> Result<(), String> {
                 if cancel.load(Ordering::Relaxed) {
                     return Err("cancelled".into());
                 }
@@ -148,14 +169,22 @@ pub fn run_pairs(
                 let mask = |index: usize| &inputs.materials[index * frame..(index + 1) * frame];
                 let previous = if k == 0 { None } else { Some(image(pairs[k - 1] + 1)) };
                 let (pu, pv) = analyze_pair(
-                    image(i), image(i + 1), mask(i), mask(i + 1), inputs.rows, inputs.cols, previous, settings,
+                    image(i),
+                    image(i + 1),
+                    mask(i),
+                    mask(i + 1),
+                    inputs.rows,
+                    inputs.cols,
+                    previous,
+                    settings,
                 )
                 .map_err(|e| format!("pair {i}: {e}"))?;
                 out_u.copy_from_slice(&pu);
                 out_v.copy_from_slice(&pv);
                 done.fetch_add(1, Ordering::Relaxed);
                 Ok(())
-            })
+            },
+        )
     })
 }
 
@@ -168,7 +197,8 @@ pub fn reject_diverged(u: &[f32], v: &[f32], pairs: usize, plane: usize) -> (Vec
     let speed = |a: f32, b: f32| -> f32 { (a as f64).hypot(b as f64) as f32 };
     let mut fastest: Vec<f32> = Vec::new();
     for k in 0..pairs {
-        let mut speeds: Vec<f32> = (0..plane).map(|p| speed(u[k * plane + p], v[k * plane + p])).filter(|s| !s.is_nan()).collect();
+        let mut speeds: Vec<f32> =
+            (0..plane).map(|p| speed(u[k * plane + p], v[k * plane + p])).filter(|s| !s.is_nan()).collect();
         if !speeds.is_empty() {
             let position = (0.99 * speeds.len() as f64).ceil() as usize - 1;
             let (_, value, _) = speeds.select_nth_unstable_by(position, |a, b| a.total_cmp(b));

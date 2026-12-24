@@ -70,7 +70,8 @@ pub fn suggest(first: &Image, second: &Image) -> Result<Suggestion> {
     }
     windows.push(last);
     windows.dedup();
-    let settings = Settings { passes: windows.into_iter().map(|w| Pass::new(w, w / 2)).collect(), ..Settings::default() };
+    let settings =
+        Settings { passes: windows.into_iter().map(|w| Pass::new(w, w / 2)).collect(), ..Settings::default() };
 
     let mut notes = Vec::new();
     if diameter < 1.8 {
@@ -79,7 +80,9 @@ pub fn suggest(first: &Image, second: &Image) -> Result<Suggestion> {
         ));
     }
     if diameter > 7.0 {
-        notes.push(format!("The particle images are {diameter:.1} px wide. Smaller ones, 2 to 4 px, would be located more exactly."));
+        notes.push(format!(
+            "The particle images are {diameter:.1} px wide. Smaller ones, 2 to 4 px, would be located more exactly."
+        ));
     }
     if field.valid_share() < 0.8 {
         notes.push(format!(
@@ -106,7 +109,11 @@ fn diameter(image: &Image) -> Option<f64> {
             .into_par_iter()
             .map(|y| {
                 let (here, there) = (image.row(y), image.row(y + dy));
-                here[..width - dx].iter().zip(&there[dx..]).map(|(p, q)| (f64::from(*p) - mean) * (f64::from(*q) - mean)).sum::<f64>()
+                here[..width - dx]
+                    .iter()
+                    .zip(&there[dx..])
+                    .map(|(p, q)| (f64::from(*p) - mean) * (f64::from(*q) - mean))
+                    .sum::<f64>()
             })
             .collect::<Vec<f64>>()
             .iter()
@@ -130,7 +137,8 @@ fn density(image: &Image) -> f64 {
     let (width, height) = (image.width(), image.height());
     let mut sorted = image.data().to_vec();
     let n = sorted.len();
-    let quantile = |values: &mut Vec<f32>, q: f64| *values.select_nth_unstable_by(((n - 1) as f64 * q) as usize, f32::total_cmp).1;
+    let quantile =
+        |values: &mut Vec<f32>, q: f64| *values.select_nth_unstable_by(((n - 1) as f64 * q) as usize, f32::total_cmp).1;
     let (dark, bright) = (quantile(&mut sorted, 0.1), quantile(&mut sorted, 0.995));
     let level = dark + 0.1 * (bright - dark);
     let peaks: usize = (1..height - 1)

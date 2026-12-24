@@ -41,10 +41,13 @@ pub fn disk(radius: usize) -> Vec<f64> {
             let end = if square > outer { near + 0.5 } else { root(square - (far - 0.5) * (far - 0.5)) };
             let angle = |value: f64| (value / r).clamp(-1.0, 1.0).asin();
             let (a0, a1) = (angle(start), angle(end));
-            let area = square * (0.5 * (a1 - a0) + 0.25 * ((2.0 * a1).sin() - (2.0 * a0).sin())) - (far - 0.5) * (end - start) + (start - near + 0.5);
+            let area = square * (0.5 * (a1 - a0) + 0.25 * ((2.0 * a1).sin() - (2.0 * a0).sin()))
+                - (far - 0.5) * (end - start)
+                + (start - near + 0.5);
             let far_corner = (far + 0.5) * (far + 0.5) + (near + 0.5) * (near + 0.5);
             let near_corner = (far - 0.5) * (far - 0.5) + (near - 0.5) * (near - 0.5);
-            let crossed = (square < far_corner && square > near_corner) || (near == 0.0 && far - 0.5 < r && far + 0.5 >= r);
+            let crossed =
+                (square < far_corner && square > near_corner) || (near == 0.0 && far - 0.5 < r && far + 0.5 >= r);
             let inside = far_corner <= square;
             weights[row * side + column] = area * (crossed as u8 as f64) + (inside as u8 as f64);
         }
@@ -102,7 +105,10 @@ impl<T: Real> Image<T> {
     fn holds(&self, tops: &[i64], lefts: &[i64], size: usize, shift: (i64, i64)) -> bool {
         let (first_top, last_top) = (tops[0] + shift.0, tops[tops.len() - 1] + shift.0);
         let (first_left, last_left) = (lefts[0] + shift.1, lefts[lefts.len() - 1] + shift.1);
-        first_top >= 0 && first_left >= 0 && last_top + size as i64 <= self.rows as i64 && last_left + size as i64 <= self.cols as i64
+        first_top >= 0
+            && first_left >= 0
+            && last_top + size as i64 <= self.rows as i64
+            && last_left + size as i64 <= self.cols as i64
     }
 }
 
@@ -224,7 +230,14 @@ fn placement(length: i64, window: i64, step: i64, pad: i64) -> Result<(i64, i64)
 /// The first pass cleaned up, smoothed and interpolated (cubic splines) onto the finer grid, single precision.
 #[allow(clippy::too_many_arguments)]
 fn predictor(
-    u: &[f32], v: &[f32], rows: usize, cols: usize, x: &[f32], y: &[f32], new_x: &[f32], new_y: &[f32],
+    u: &[f32],
+    v: &[f32],
+    rows: usize,
+    cols: usize,
+    x: &[f32],
+    y: &[f32],
+    new_x: &[f32],
+    new_y: &[f32],
 ) -> Result<(Vec<f32>, Vec<f32>), String> {
     let (out_rows, out_cols) = (new_y.len(), new_x.len());
     if rows.min(cols) < 2 {
@@ -281,13 +294,22 @@ fn arange(start: f64, stop: f64) -> Vec<f64> {
 
 /// `everywhere` of `_deformed`: a component interpolated linearly (end values held outside) from the vector grid, with one
 /// vector spacing more on each side, onto every pixel `to_y x to_x`.
-fn spread(component: &[f32], rows: usize, cols: usize, columns: &[f64], line_rows: &[f64], to_x: &[f64], to_y: &[f64]) -> Vec<f64> {
+fn spread(
+    component: &[f32],
+    rows: usize,
+    cols: usize,
+    columns: &[f64],
+    line_rows: &[f64],
+    to_x: &[f64],
+    to_y: &[f64],
+) -> Vec<f64> {
     // `np.pad(component, 1, mode="edge")`
     let (pr, pc) = (rows + 2, cols + 2);
     let mut padded = vec![0.0f64; pr * pc];
     for i in 0..pr {
         for j in 0..pc {
-            padded[i * pc + j] = component[i.saturating_sub(1).min(rows - 1) * cols + j.saturating_sub(1).min(cols - 1)] as f64;
+            padded[i * pc + j] =
+                component[i.saturating_sub(1).min(rows - 1) * cols + j.saturating_sub(1).min(cols - 1)] as f64;
         }
     }
     let mut along = vec![0.0f64; pr * to_x.len()];
@@ -356,7 +378,14 @@ pub struct Vectors {
 /// a quarter step.
 #[allow(clippy::too_many_arguments)]
 pub fn cross_correlate<T: Real>(
-    first: &[T], second: &[T], rows: usize, cols: usize, window: i64, step: i64, refine: Option<f64>, repeat: bool,
+    first: &[T],
+    second: &[T],
+    rows: usize,
+    cols: usize,
+    window: i64,
+    step: i64,
+    refine: Option<f64>,
+    repeat: bool,
 ) -> Result<Vectors, String> {
     if repeat && refine.is_some() {
         return Err("The repeated correlation is only ported for a single pass".into());
@@ -420,7 +449,10 @@ pub fn cross_correlate<T: Real>(
         let shifts = [(shift, -shift), (shift, shift), (-shift, -shift), (-shift, shift)];
         let fits = padded_first.holds(&tops, &lefts, size_u, (0, 0))
             && second_image.holds(&moved_tops, &moved_lefts, size_u, (0, 0))
-            && (!repeat || shifts.iter().all(|&s| padded_first.holds(&tops, &lefts, size_u, s) && padded_second.holds(&tops, &lefts, size_u, s)));
+            && (!repeat
+                || shifts.iter().all(|&s| {
+                    padded_first.holds(&tops, &lefts, size_u, s) && padded_second.holds(&tops, &lefts, size_u, s)
+                }));
         if !fits {
             // NumPy would wrap a negative index around or raise IndexError
             return Err(format!("{NOT_PORTED}a correlation window lies outside the image"));
@@ -486,7 +518,12 @@ pub fn cross_correlate<T: Real>(
                 if repeat {
                     for &(shift_down, shift_right) in &shifts {
                         let (t, l) = ((tops[i] + shift_down) as usize, (lefts[j] + shift_right) as usize);
-                        let extra = correlate(&plan, padded_first.window(t, l, size_u), padded_second.window(t, l, size_u), size_u);
+                        let extra = correlate(
+                            &plan,
+                            padded_first.window(t, l, size_u),
+                            padded_second.window(t, l, size_u),
+                            size_u,
+                        );
                         for (c, e) in correlation.iter_mut().zip(&extra) {
                             *c = *c * *e;
                         }
@@ -532,7 +569,7 @@ mod tests {
     #[test]
     fn windows_are_placed_as_pivlab_places_them() {
         // 128 px, window 32, step 8, pad 16: first window at 16 (zero-based), 13 of them
-        assert_eq!(placement(128, 32, 8, 16).unwrap(), (16 + 0, 13));
+        assert_eq!(placement(128, 32, 8, 16).unwrap(), (16, 13));
         assert!(placement(10, 32, 8, 16).is_err());
         assert!(placement(128, 32, 0, 16).is_err());
     }
@@ -568,11 +605,22 @@ mod tests {
         let (first, second) = (speckle(side, 0, 0), speckle(side, 3, -2));
         let found = cross_correlate(&first, &second, side, side, 16, 6, None, true).unwrap();
         let middle = found.rows / 2 * found.cols + found.cols / 2;
-        assert!((found.u[middle] - 3.0).abs() < 0.2 && (found.v[middle] + 2.0).abs() < 0.2, "{} {}", found.u[middle], found.v[middle]);
-        let (first32, second32): (Vec<f32>, Vec<f32>) = (first.iter().map(|&v| v as f32).collect(), second.iter().map(|&v| v as f32).collect());
+        assert!(
+            (found.u[middle] - 3.0).abs() < 0.2 && (found.v[middle] + 2.0).abs() < 0.2,
+            "{} {}",
+            found.u[middle],
+            found.v[middle]
+        );
+        let (first32, second32): (Vec<f32>, Vec<f32>) =
+            (first.iter().map(|&v| v as f32).collect(), second.iter().map(|&v| v as f32).collect());
         let found = cross_correlate(&first32, &second32, side, side, 32, 16, Some(16.0), false).unwrap();
         let middle = found.rows / 2 * found.cols + found.cols / 2;
-        assert!((found.u[middle] - 3.0).abs() < 0.3 && (found.v[middle] + 2.0).abs() < 0.3, "{} {}", found.u[middle], found.v[middle]);
+        assert!(
+            (found.u[middle] - 3.0).abs() < 0.3 && (found.v[middle] + 2.0).abs() < 0.3,
+            "{} {}",
+            found.u[middle],
+            found.v[middle]
+        );
         assert_eq!(found.x.len(), found.cols);
         assert_eq!(found.y.len(), found.rows);
     }

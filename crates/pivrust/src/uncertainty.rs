@@ -51,7 +51,11 @@ impl Statistics {
             let (high, low) = ((self.beside[axis] + half).ln(), (self.beside[axis] - half).ln());
             // the logarithms of the three points give the width of the peak, and with it the shift
             let value = (high - low) / (4.0 * self.centre.ln() - 2.0 * (high + low));
-            if value.is_finite() && value > 0.0 { value as f32 } else { f32::NAN }
+            if value.is_finite() && value > 0.0 {
+                value as f32
+            } else {
+                f32::NAN
+            }
         };
         (along(0), along(1))
     }

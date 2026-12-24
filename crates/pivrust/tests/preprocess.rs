@@ -50,7 +50,8 @@ fn the_high_pass_removes_uneven_light_and_keeps_particles() {
 
 #[test]
 fn capping_limits_only_the_brightest_pixels() {
-    let image = Image::from_fn(64, 64, |x, y| if (x, y) == (5, 5) { 1.0 } else { 0.1 + 0.02 * ((x * 7 + y * 3) % 5) as f32 });
+    let image =
+        Image::from_fn(64, 64, |x, y| if (x, y) == (5, 5) { 1.0 } else { 0.1 + 0.02 * ((x * 7 + y * 3) % 5) as f32 });
     let out = one(&image, Step::Cap { deviations: 2.0 });
     assert!(out.get(5, 5) < 0.3 && out.get(6, 6) == image.get(6, 6));
 }
@@ -63,8 +64,10 @@ fn the_median_filter_removes_single_pixels() {
 
 #[test]
 fn the_wiener_filter_reduces_noise_but_not_particles() {
-    let (a, _) = Scene { width: 128, height: 128, noise: 0.03, background: 0.2, density: 0.01, ..Scene::default() }.render(flow::uniform(0.0, 0.0));
-    let (clean, _) = Scene { width: 128, height: 128, noise: 0.0, background: 0.2, density: 0.01, ..Scene::default() }.render(flow::uniform(0.0, 0.0));
+    let (a, _) = Scene { width: 128, height: 128, noise: 0.03, background: 0.2, density: 0.01, ..Scene::default() }
+        .render(flow::uniform(0.0, 0.0));
+    let (clean, _) = Scene { width: 128, height: 128, noise: 0.0, background: 0.2, density: 0.01, ..Scene::default() }
+        .render(flow::uniform(0.0, 0.0));
     let error = |image: &Image| image.data().iter().zip(clean.data()).map(|(p, q)| (p - q).powi(2)).sum::<f32>();
     assert!(error(&one(&a, Step::Wiener { size: 3 })) < 0.6 * error(&a));
 }
@@ -90,14 +93,17 @@ fn local_normalisation_and_clahe_even_out_contrast() {
 
 #[test]
 fn a_standing_background_is_found_and_removed() {
-    let wall = |x: usize, y: usize| if (x / 20 + y / 20) % 2 == 0 { 0.35 } else { 0.05 };
+    let wall = |x: usize, y: usize| if (x / 20 + y / 20).is_multiple_of(2) { 0.35 } else { 0.05 };
     let frame = |k: usize| {
-        let (a, _) = Scene { width: 128, height: 128, density: 0.02, brightness: 0.4, seed: k as u64, ..Scene::default() }.render(flow::uniform(0.0, 0.0));
+        let (a, _) =
+            Scene { width: 128, height: 128, density: 0.02, brightness: 0.4, seed: k as u64, ..Scene::default() }
+                .render(flow::uniform(0.0, 0.0));
         Ok(Image::from_fn(128, 128, |x, y| a.get(x, y) + wall(x, y)))
     };
     for (kind, tolerance) in [(Background::Minimum, 0.01), (Background::Median, 0.03), (Background::Mean, 0.08)] {
         let found = background(25, frame, kind).unwrap();
-        let worst = (0..128 * 128).map(|k| (found.data()[k] - wall(k % 128, k / 128)).abs()).sum::<f32>() / (128.0 * 128.0);
+        let worst =
+            (0..128 * 128).map(|k| (found.data()[k] - wall(k % 128, k / 128)).abs()).sum::<f32>() / (128.0 * 128.0);
         assert!(worst < tolerance, "{kind:?} {worst}");
         let image = subtract(&frame(0).unwrap(), &found).unwrap();
         assert!(image.data().iter().all(|v| *v >= 0.0) && spread(&image).0 < 0.15);
@@ -107,16 +113,29 @@ fn a_standing_background_is_found_and_removed() {
 #[test]
 fn preprocessing_does_not_move_the_particles() {
     let (a, b) = Scene { width: 256, height: 256, noise: 0.01, ..Scene::default() }.render(flow::uniform(3.4, -1.6));
-    let steps = [Step::HighPass { sigma: 8.0 }, Step::Cap { deviations: 2.0 }, Step::Clahe { tile: 64, clip: 0.01 }, Step::Wiener { size: 3 }];
+    let steps = [
+        Step::HighPass { sigma: 8.0 },
+        Step::Cap { deviations: 2.0 },
+        Step::Clahe { tile: 64, clip: 0.01 },
+        Step::Wiener { size: 3 },
+    ];
     let field = analyze(&apply(&a, &steps).unwrap(), &apply(&b, &steps).unwrap(), None, &Settings::default()).unwrap();
-    let mean = |v: &[f64]| v.iter().filter(|x| !x.is_nan()).sum::<f64>() / v.iter().filter(|x| !x.is_nan()).count() as f64;
+    let mean =
+        |v: &[f64]| v.iter().filter(|x| !x.is_nan()).sum::<f64>() / v.iter().filter(|x| !x.is_nan()).count() as f64;
     assert!((mean(&field.u) - 3.4).abs() < 0.03 && (mean(&field.v) + 1.6).abs() < 0.03);
 }
 
 #[test]
 fn impossible_settings_are_refused() {
     let image = Image::from_fn(16, 16, |_, _| 0.5);
-    for step in [Step::Blur { sigma: 0.0 }, Step::Median { size: 4 }, Step::Wiener { size: 1 }, Step::Clahe { tile: 1, clip: 0.01 }, Step::Stretch { low: 0.9, high: 0.1 }, Step::Cap { deviations: -1.0 }] {
+    for step in [
+        Step::Blur { sigma: 0.0 },
+        Step::Median { size: 4 },
+        Step::Wiener { size: 1 },
+        Step::Clahe { tile: 1, clip: 0.01 },
+        Step::Stretch { low: 0.9, high: 0.1 },
+        Step::Cap { deviations: -1.0 },
+    ] {
         assert!(matches!(apply(&image, &[step]), Err(Error::Setting { name: "preprocess", .. })), "{step:?}");
     }
 }

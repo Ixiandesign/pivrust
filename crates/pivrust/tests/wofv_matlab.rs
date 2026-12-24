@@ -27,8 +27,20 @@ fn check(name: &str) {
     let mask: Vec<bool> = g.get("mask").map_or(vec![false; rows * cols], |m| m.iter().map(|&v| v != 0.0).collect());
     let roi: Vec<usize> = g["roirect"].iter().map(|&v| v as usize).collect();
     let out = run_main(
-        &scaled("I0"), &scaled("I1"), &mask, rows, cols, (roi[0], roi[1], roi[2], roi[3]), g["eta"][0], &vec![1.0; roi[2] * roi[3]],
-        roi[2], None, g["levels"][0] as usize, g["M"][0] as usize, false, Evaluator::Cells,
+        &scaled("I0"),
+        &scaled("I1"),
+        &mask,
+        rows,
+        cols,
+        (roi[0], roi[1], roi[2], roi[3]),
+        g["eta"][0],
+        &vec![1.0; roi[2] * roi[3]],
+        roi[2],
+        None,
+        g["levels"][0] as usize,
+        g["M"][0] as usize,
+        false,
+        Evaluator::Cells,
     )
     .unwrap();
     for (ours, theirs) in [(&out.u, &g["vHorz"]), (&out.v, &g["vVert"])] {

@@ -52,7 +52,9 @@ fn the_image_diameter_is_four_standard_deviations() {
 
 #[test]
 fn seeding_density_is_the_number_of_particles_per_pixel() {
-    let light = |density: f64| centroid(&Scene { width: 256, height: 256, density, ..Scene::clean() }.render(flow::uniform(0.0, 0.0)).0).2;
+    let light = |density: f64| {
+        centroid(&Scene { width: 256, height: 256, density, ..Scene::clean() }.render(flow::uniform(0.0, 0.0)).0).2
+    };
     assert!((light(0.02) / light(0.01) - 2.0).abs() < 0.15);
 }
 
@@ -62,7 +64,9 @@ fn lost_particles_do_not_appear_in_the_second_image() {
         let (a, b) = Scene { width: 128, height: 128, lost, ..Scene::clean() }.render(flow::uniform(0.0, 0.0));
         let mean = |i: &Image| i.data().iter().sum::<f32>() / i.data().len() as f32;
         let (ma, mb) = (mean(&a), mean(&b));
-        let covariance = |p: &Image, mp: f32, q: &Image, mq: f32| p.data().iter().zip(q.data()).map(|(x, y)| (x - mp) * (y - mq)).sum::<f32>();
+        let covariance = |p: &Image, mp: f32, q: &Image, mq: f32| {
+            p.data().iter().zip(q.data()).map(|(x, y)| (x - mp) * (y - mq)).sum::<f32>()
+        };
         covariance(&a, ma, &b, mb) / (covariance(&a, ma, &a, ma) * covariance(&b, mb, &b, mb)).sqrt()
     };
     assert!(overlap(0.0) > 0.999);

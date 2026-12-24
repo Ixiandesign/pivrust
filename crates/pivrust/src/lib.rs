@@ -1,4 +1,57 @@
-//! Particle image velocimetry.
+//! Particle image velocimetry (PIV) in two dimensions.
+//!
+//! PIV measures the velocity of a fluid, or the motion of a surface, from two images of small particles taken a short time
+//! apart. This crate turns such images into vector fields, checks them, estimates their uncertainty and derives further
+//! quantities.
+//!
+//! ```
+//! use pivrust::{derive, piv, synthetic};
+//!
+//! // two images of a vortex; use `io::read_image` for your own
+//! let scene = synthetic::Scene { width: 256, height: 256, ..Default::default() };
+//! let (first, second) = scene.render(synthetic::flow::lamb_oseen(128.0, 128.0, 300.0, 30.0));
+//!
+//! let field = piv::analyze(&first, &second, None, &piv::Settings::default())?;
+//! let vorticity = derive::compute(&field, derive::Quantity::Vorticity, derive::Derivative::Central);
+//!
+//! assert!(field.valid_share() > 0.95);
+//! assert_eq!(vorticity.len(), field.len());
+//! # Ok::<(), pivrust::Error>(())
+//! ```
+//!
+//! # Finding your way
+//!
+//! | Step | Module |
+//! |---|---|
+//! | Read and write files | [`io`] |
+//! | Prepare images | [`preprocess`], [`mask`] |
+//! | Choose settings | [`suggest`] |
+//! | Correlate, singly or as an ensemble | [`piv`] |
+//! | Optical flow instead of correlation | [`wofv`] |
+//! | Check, fill and smooth vectors | [`validate`] |
+//! | Physical units, tilted views | [`calibration`] |
+//! | Vorticity, strain, swirl | [`derive`](mod@derive) |
+//! | Mean flow and turbulence | [`statistics`] |
+//! | Profiles, circulation, streamlines | [`sample`] |
+//! | Plots | [`render`] |
+//! | Whole series with one recipe | [`batch`], [`config`] |
+//! | Images with known displacement | [`synthetic`] |
+//! | Shear zones in metal cutting | [`machining`] |
+//!
+//! # Conventions
+//!
+//! - The centre of the first pixel is (0, 0); x points right and y points down.
+//! - A displacement is given in pixels per image pair and belongs to the point halfway between its two positions.
+//! - `NaN` marks a missing vector and [`Status`] says why it is missing. Filled-in vectors are marked as such.
+//! - Results do not depend on the number of threads.
+//!
+//! # Features
+//!
+//! - `io` (on by default): files, configuration, batch runs and plots. Without it the crate never touches a file.
+//! - `serde`: settings and results can be serialised. Implied by `io`.
+#![warn(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 #[cfg(feature = "io")]
 pub mod batch;
 pub mod calibration;
@@ -17,6 +70,7 @@ pub mod mask;
 #[doc(hidden)]
 pub mod numerics;
 pub mod piv;
+#[doc(hidden)]
 pub mod post;
 pub mod preprocess;
 #[cfg(feature = "io")]

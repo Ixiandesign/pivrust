@@ -41,7 +41,9 @@ pub fn analyze(first: &Image, second: &Image, mask: Option<&Mask>, settings: &Se
         return Err(Error::Size(format!("the mask does not have the size of the images, {width} x {height}")));
     }
     if width.min(height) < SMALLEST_PATCH {
-        return Err(Error::Size(format!("optical flow needs images of at least {SMALLEST_PATCH} x {SMALLEST_PATCH} px, not {width} x {height}")));
+        return Err(Error::Size(format!(
+            "optical flow needs images of at least {SMALLEST_PATCH} x {SMALLEST_PATCH} px, not {width} x {height}"
+        )));
     }
     if settings.step == 0 || settings.step > width.min(height) {
         return Err(Error::setting("step", "must be between 1 and the size of the image"));
@@ -54,9 +56,11 @@ pub fn analyze(first: &Image, second: &Image, mask: Option<&Mask>, settings: &Se
     }
     let hidden = mask.map_or_else(|| vec![false; width * height], |m| m.data().to_vec());
     // vectors in the middle of cells of `step` px
-    let axis = |n: usize| (0..n / settings.step).map(|k| k * settings.step + (settings.step - 1) / 2).collect::<Vec<usize>>();
+    let axis =
+        |n: usize| (0..n / settings.step).map(|k| k * settings.step + (settings.step - 1) / 2).collect::<Vec<usize>>();
     let (columns, rows) = (axis(width), axis(height));
-    let centre = |at: &[usize]| at.iter().map(|k| *k as f64 + ((settings.step - 1) % 2) as f64 / 2.0).collect::<Vec<f64>>();
+    let centre =
+        |at: &[usize]| at.iter().map(|k| *k as f64 + ((settings.step - 1) % 2) as f64 / 2.0).collect::<Vec<f64>>();
     let empty = vec![f64::NAN; columns.len() * rows.len()];
     let mut field = VectorField::new(centre(&columns), centre(&rows), empty.clone(), empty)?;
     let patch = fitting_patch(&hidden, height, width, settings.patch);
@@ -67,7 +71,22 @@ pub fn analyze(first: &Image, second: &Image, mask: Option<&Mask>, settings: &Se
         let ones = vec![1.0; width * height];
         let region = (1, 1, width, height);
         let (a, b) = (stretched(first), stretched(second));
-        let out = run_main(&a, &b, &hidden, height, width, region, eta, &ones, width, None, PYRAMID_LEVELS, patch, settings.fill, Evaluator::Cells);
+        let out = run_main(
+            &a,
+            &b,
+            &hidden,
+            height,
+            width,
+            region,
+            eta,
+            &ones,
+            width,
+            None,
+            PYRAMID_LEVELS,
+            patch,
+            settings.fill,
+            Evaluator::Cells,
+        );
         Some(out.map_err(Error::Computation)?)
     };
     let (n, last) = (columns.len(), (width - 1, height - 1));
@@ -75,7 +94,12 @@ pub fn analyze(first: &Image, second: &Image, mask: Option<&Mask>, settings: &Se
         // an even step puts the centre between pixels: take the mean of those around it
         let (c, r) = (columns[k % n], rows[k / n]);
         let more = (settings.step - 1) % 2;
-        let around = [(c, r), ((c + more).min(last.0), r), (c, (r + more).min(last.1)), ((c + more).min(last.0), (r + more).min(last.1))];
+        let around = [
+            (c, r),
+            ((c + more).min(last.0), r),
+            (c, (r + more).min(last.1)),
+            ((c + more).min(last.0), (r + more).min(last.1)),
+        ];
         if around.iter().any(|(c, r)| hidden[r * width + c]) {
             field.status[k] = Status::Masked;
         } else if let Some(flow) = &flow {

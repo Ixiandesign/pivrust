@@ -12,6 +12,9 @@ categories = ["science", "computer-vision"]
 
 exclude = ["tests/data"]
 
+[lints]
+workspace = true
+
 [features]
 default = ["io"]
 # Reading and writing images, configuration files and batch runs. Without it the crate needs no file access.

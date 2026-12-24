@@ -81,7 +81,12 @@ pub(super) fn numpy(field: &VectorField, table: &Table) -> Vec<u8> {
         ("x", array(format!("({},)", field.columns()), &field.x)),
         ("y", array(format!("({},)", field.rows()), &field.y)),
     ];
-    files.extend(table.columns.iter().map(|(name, _, values)| (*name, array(format!("({}, {})", field.rows(), field.columns()), values))));
+    files.extend(
+        table
+            .columns
+            .iter()
+            .map(|(name, _, values)| (*name, array(format!("({}, {})", field.rows(), field.columns()), values))),
+    );
     zip(&files)
 }
 
@@ -118,7 +123,8 @@ fn zip(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
 }
 
 fn crc32(data: &[u8]) -> u32 {
-    let table: [u32; 256] = std::array::from_fn(|k| (0..8).fold(k as u32, |c, _| if c & 1 == 1 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 }));
+    let table: [u32; 256] =
+        std::array::from_fn(|k| (0..8).fold(k as u32, |c, _| if c & 1 == 1 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 }));
     !data.iter().fold(!0, |c, byte| table[((c ^ u32::from(*byte)) & 0xFF) as usize] ^ (c >> 8))
 }
 
@@ -147,7 +153,14 @@ pub(super) fn netcdf(field: &VectorField, table: &Table) -> Vec<u8> {
         text(&mut head, name);
         number(&mut head, length);
     }
-    attributes(&mut head, &[("title", "PIV vector field"), ("source", "pivrust"), ("status_codes", "0 valid, 1 second peak, 2 replaced, 3 rejected, 4 masked")]);
+    attributes(
+        &mut head,
+        &[
+            ("title", "PIV vector field"),
+            ("source", "pivrust"),
+            ("status_codes", "0 valid, 1 second peak, 2 replaced, 3 rejected, 4 masked"),
+        ],
+    );
     let mut variables: Vec<(&str, &str, Vec<usize>, &[f64])> =
         vec![("x", &field.units.length, vec![1], &field.x), ("y", &field.units.length, vec![0], &field.y)];
     variables.extend(table.columns.iter().map(|(name, unit, values)| (*name, *unit, vec![0, 1], values.as_slice())));

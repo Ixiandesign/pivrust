@@ -1,5 +1,5 @@
-use pivrust::piv::{analyze, analyze_ensemble, Interpolation, Pass, Settings, Weighting};
 use pivrust::correlate::Correlation;
+use pivrust::piv::{analyze, analyze_ensemble, Interpolation, Pass, Settings, Weighting};
 use pivrust::synthetic::{flow, Scene};
 use pivrust::{Error, Image, Mask, Roi, Status, VectorField};
 
@@ -156,7 +156,8 @@ fn a_stationary_pattern_can_be_ignored() {
     let (dirt, _) = Scene { density: 0.02, seed: 99, brightness: 0.55, ..scene(256) }.render(flow::uniform(0.0, 0.0));
     let dirty = |i: &Image| Image::from_fn(256, 256, |x, y| (i.get(x, y) + dirt.get(x, y)).min(1.0));
     let run = |ignore_stationary| {
-        let field = analyze(&dirty(&a), &dirty(&b), None, &Settings { ignore_stationary, ..Settings::default() }).unwrap();
+        let field =
+            analyze(&dirty(&a), &dirty(&b), None, &Settings { ignore_stationary, ..Settings::default() }).unwrap();
         error(&field, truth, 256.0, 0.0).0
     };
     assert!(run(false) < -3.0);

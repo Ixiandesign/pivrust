@@ -197,7 +197,11 @@ pub mod flow {
         move |x, y| {
             let (dx, dy) = (x - cx, y - cy);
             let r = dx.hypot(dy);
-            if r == 0.0 { (0.0, 0.0) } else { (-speed(r) * dy / r, speed(r) * dx / r) }
+            if r == 0.0 {
+                (0.0, 0.0)
+            } else {
+                (-speed(r) * dy / r, speed(r) * dx / r)
+            }
         }
     }
 

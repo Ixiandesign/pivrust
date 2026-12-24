@@ -48,7 +48,9 @@ struct Aligned<T>([T; 4]);
 impl Cell {
     #[inline(always)]
     fn basis(&self, d: f64) -> [f64; 4] {
-        std::array::from_fn(|a| ((self.power[3][a] * d + self.power[2][a]) * d + self.power[1][a]) * d + self.power[0][a])
+        std::array::from_fn(|a| {
+            ((self.power[3][a] * d + self.power[2][a]) * d + self.power[1][a]) * d + self.power[0][a]
+        })
     }
 }
 
@@ -96,7 +98,8 @@ impl Axis {
                 }
             }
         }
-        let (mut lower, mut upper, mut inverse_pivot) = (vec![[0.0; 3]; points], vec![[0.0; 3]; points], vec![0.0; points]);
+        let (mut lower, mut upper, mut inverse_pivot) =
+            (vec![[0.0; 3]; points], vec![[0.0; 3]; points], vec![0.0; points]);
         for i in 0..points {
             let mut row = band[i];
             for d in 0..3 {
@@ -212,7 +215,15 @@ impl BicubicSpline {
         let mut across = transpose(&along, rows, cols);
         y.solve(&mut across, rows);
         let coefficients = transpose(&across, cols, rows);
-        Ok(Self { rows, cols, t1x: x.t1.clone(), t1y: y.t1.clone(), coefficients, x_cells: x.cells.clone(), y_cells: y.cells.clone() })
+        Ok(Self {
+            rows,
+            cols,
+            t1x: x.t1.clone(),
+            t1y: y.t1.clone(),
+            coefficients,
+            x_cells: x.cells.clone(),
+            y_cells: y.cells.clone(),
+        })
     }
 
     pub fn rows(&self) -> usize {
@@ -317,7 +328,13 @@ impl BicubicSpline {
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2,fma")]
     unsafe fn warp_row_avx2(
-        &self, row: f64, down: &[f64], right: &[f64], sign: f64, last: (f64, f64), out: &mut [f64],
+        &self,
+        row: f64,
+        down: &[f64],
+        right: &[f64],
+        sign: f64,
+        last: (f64, f64),
+        out: &mut [f64],
     ) {
         use std::arch::x86_64::*;
         assert!(self.coefficients.len() == self.rows * self.cols);
@@ -352,7 +369,8 @@ impl BicubicSpline {
             columns = _mm256_add_pd(columns, _mm256_set1_pd(4.0));
         }
         for k in whole..out.len() {
-            out[k] = self.eval(reflect(row - sign * down[k], last.0), reflect((k + 1) as f64 - sign * right[k], last.1));
+            out[k] =
+                self.eval(reflect(row - sign * down[k], last.0), reflect((k + 1) as f64 - sign * right[k], last.1));
         }
     }
 
@@ -436,7 +454,8 @@ fn axis_cells(t1: &[f64], points: usize) -> Vec<Cell> {
                 l += 1;
             }
             let hs: Vec<[f64; 8]> = s.iter().map(|&sj| fpbspl(t1, 3, xk + sj, l)).collect();
-            let power = std::array::from_fn(|q| std::array::from_fn(|b| (0..4).map(|j| vinv(q, j) * hs[j][b + 1]).sum()));
+            let power =
+                std::array::from_fn(|q| std::array::from_fn(|b| (0..4).map(|j| vinv(q, j) * hs[j][b + 1]).sum()));
             Cell { power, first: l - 4 }
         })
         .collect()
@@ -499,7 +518,8 @@ mod tests {
     fn the_fast_fit_is_the_fitpack_spline_to_rounding() {
         for &(rows, cols) in &[(4, 4), (5, 9), (33, 33), (65, 40), (129, 129)] {
             let z = surface(rows, cols);
-            let (a, b) = (BicubicSpline::new(&z, rows, cols).unwrap(), BicubicSpline::new_fast(&z, rows, cols).unwrap());
+            let (a, b) =
+                (BicubicSpline::new(&z, rows, cols).unwrap(), BicubicSpline::new_fast(&z, rows, cols).unwrap());
             let (ax, ay, ac) = a.knots_and_coefficients();
             let (bx, by, bc) = b.knots_and_coefficients();
             assert!(ax == bx && ay == by, "{rows} x {cols}");
@@ -520,7 +540,11 @@ mod tests {
         s.eval_many(&r, &c, &mut out);
         for k in 0..r.len() {
             let one = s.eval(r[k], c[k]);
-            assert!(one.is_nan() && out[k].is_nan() || (one - out[k]).abs() < 1e-12 * (1.0 + one.abs()), "{k}: {one} {}", out[k]);
+            assert!(
+                one.is_nan() && out[k].is_nan() || (one - out[k]).abs() < 1e-12 * (1.0 + one.abs()),
+                "{k}: {one} {}",
+                out[k]
+            );
         }
     }
 
@@ -537,7 +561,8 @@ mod tests {
             let mut out = vec![0.0; down.len()];
             s.warp_row(row, &down, &right, -0.5, last, &mut out);
             for (k, &got) in out.iter().enumerate() {
-                let want = s.eval(reflect(row + 0.5 * down[k], last.0), reflect((k + 1) as f64 + 0.5 * right[k], last.1));
+                let want =
+                    s.eval(reflect(row + 0.5 * down[k], last.0), reflect((k + 1) as f64 + 0.5 * right[k], last.1));
                 assert!((got - want).abs() < 1e-12 * (1.0 + want.abs()), "row {row}, {k}: {got} {want}");
             }
         }

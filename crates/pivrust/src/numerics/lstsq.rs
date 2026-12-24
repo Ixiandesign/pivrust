@@ -161,8 +161,9 @@ const SMALL_PIVOT: f64 = 1e-10;
 /// The least-squares solution of a system of full column rank, or `None` when it is not clearly one. The cost is that of
 /// the bandwidth of `a^T a`: `O(n w^2)` for rows whose entries lie within `w` columns of each other.
 fn full_rank_solve(a: &[f64], m: usize, n: usize, b: &[f64]) -> Option<Vec<f64>> {
-    let rows: Vec<Vec<(usize, f64)>> =
-        (0..m).map(|i| a[i * n..(i + 1) * n].iter().enumerate().filter(|(_, &v)| v != 0.0).map(|(j, &v)| (j, v)).collect()).collect();
+    let rows: Vec<Vec<(usize, f64)>> = (0..m)
+        .map(|i| a[i * n..(i + 1) * n].iter().enumerate().filter(|(_, &v)| v != 0.0).map(|(j, &v)| (j, v)).collect())
+        .collect();
     let width = rows.iter().filter_map(|row| Some(row.last()?.0 - row.first()?.0)).max().unwrap_or(0);
     // the lower band of a^T a, later of its Cholesky factor: entry (i, j), j <= i <= j + width, at i * (width + 1) + i - j
     let stride = width + 1;
@@ -214,7 +215,8 @@ fn full_rank_solve(a: &[f64], m: usize, n: usize, b: &[f64]) -> Option<Vec<f64>>
         x
     };
     let mut x = solve(b);
-    let residual: Vec<f64> = rows.iter().zip(b).map(|(row, &value)| value - row.iter().map(|&(j, v)| v * x[j]).sum::<f64>()).collect();
+    let residual: Vec<f64> =
+        rows.iter().zip(b).map(|(row, &value)| value - row.iter().map(|&(j, v)| v * x[j]).sum::<f64>()).collect();
     for (xi, correction) in x.iter_mut().zip(solve(&residual)) {
         *xi += correction;
     }

@@ -52,7 +52,15 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, x_scale: XScale::Unit, loss: Loss::Linear, f_scale: 1.0, max_nfev: None }
+        Self {
+            ftol: 1e-8,
+            xtol: 1e-8,
+            gtol: 1e-8,
+            x_scale: XScale::Unit,
+            loss: Loss::Linear,
+            f_scale: 1.0,
+            max_nfev: None,
+        }
     }
 }
 
@@ -146,7 +154,8 @@ fn compute_jac_scale(j: &[f64], m: usize, n: usize, scale_inv_old: Option<&[f64]
         Some(old) => {
             for k in 0..n {
                 // np.maximum propagates NaN
-                scale_inv[k] = if scale_inv[k].is_nan() || old[k].is_nan() { f64::NAN } else { scale_inv[k].max(old[k]) };
+                scale_inv[k] =
+                    if scale_inv[k].is_nan() || old[k].is_nan() { f64::NAN } else { scale_inv[k].max(old[k]) };
             }
         }
     }
@@ -378,7 +387,15 @@ struct TrustRegion {
 
 /// `solve_lsq_trust_region(n, m, uf, s, V, Delta, initial_alpha)` with `rtol = 0.01`, `max_iter = 10`; `v` is the
 /// row-major `n x n` matrix of right singular vectors (columns).
-fn solve_lsq_trust_region(n: usize, m: usize, uf: &[f64], s: &[f64], v: &[f64], delta: f64, initial_alpha: f64) -> TrustRegion {
+fn solve_lsq_trust_region(
+    n: usize,
+    m: usize,
+    uf: &[f64],
+    s: &[f64],
+    v: &[f64],
+    delta: f64,
+    initial_alpha: f64,
+) -> TrustRegion {
     let (rtol, max_iter) = (0.01, 10);
     let phi_and_derivative = |alpha: f64, suf: &[f64]| -> (f64, f64) {
         let denom: Vec<f64> = s.iter().map(|&si| si * si + alpha).collect();
@@ -448,7 +465,13 @@ fn solve_lsq_trust_region(n: usize, m: usize, uf: &[f64], s: &[f64], v: &[f64], 
     TrustRegion { p, alpha }
 }
 
-fn update_tr_radius(delta: f64, actual_reduction: f64, predicted_reduction: f64, step_norm: f64, bound_hit: bool) -> (f64, f64) {
+fn update_tr_radius(
+    delta: f64,
+    actual_reduction: f64,
+    predicted_reduction: f64,
+    step_norm: f64,
+    bound_hit: bool,
+) -> (f64, f64) {
     let ratio = if predicted_reduction > 0.0 {
         actual_reduction / predicted_reduction
     } else if predicted_reduction == 0.0 && actual_reduction == 0.0 {
@@ -554,7 +577,15 @@ fn scaled(a: &[f64], k: f64) -> Vec<f64> {
 /// predicted_reduction)`.
 #[allow(clippy::too_many_arguments)]
 fn select_step(
-    x: &[f64], model: &Model, p: Vec<f64>, p_h: Vec<f64>, d: &[f64], delta: f64, lb: &[f64], ub: &[f64], theta: f64,
+    x: &[f64],
+    model: &Model,
+    p: Vec<f64>,
+    p_h: Vec<f64>,
+    d: &[f64],
+    delta: f64,
+    lb: &[f64],
+    ub: &[f64],
+    theta: f64,
 ) -> Result<(Vec<f64>, Vec<f64>, f64), String> {
     let n = x.len();
     let xp: Vec<f64> = x.iter().zip(&p).map(|(&a, &b)| a + b).collect();
@@ -649,7 +680,12 @@ fn py_min(a: f64, b: f64) -> f64 {
 
 /// `approx_derivative(fun, x0, method='2-point', f0=f0, bounds=(lb, ub))` into a row-major `m x n` matrix.
 fn approx_derivative_2point(
-    fun: &mut dyn FnMut(&[f64], &mut [f64]), x0: &[f64], f0: &[f64], lb: &[f64], ub: &[f64], out: &mut [f64],
+    fun: &mut dyn FnMut(&[f64], &mut [f64]),
+    x0: &[f64],
+    f0: &[f64],
+    lb: &[f64],
+    ub: &[f64],
+    out: &mut [f64],
 ) {
     let n = x0.len();
     let m = f0.len();
@@ -704,7 +740,13 @@ fn approx_derivative_2point(
 /// `fun(x, f)` fills the `m` residuals; `Jac::Analytic` fills a row-major `m x n` Jacobian. Errors carry SciPy's
 /// `ValueError` messages.
 pub fn least_squares(
-    fun: &mut dyn FnMut(&[f64], &mut [f64]), jac: Jac, x0: &[f64], lb: &[f64], ub: &[f64], m: usize, opts: &Options,
+    fun: &mut dyn FnMut(&[f64], &mut [f64]),
+    jac: Jac,
+    x0: &[f64],
+    lb: &[f64],
+    ub: &[f64],
+    m: usize,
+    opts: &Options,
 ) -> Result<LsqResult, String> {
     let n = x0.len();
     if lb.len() != n || ub.len() != n {
@@ -752,8 +794,17 @@ pub fn least_squares(
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn trf_bounds(
-    fun: &mut dyn FnMut(&[f64], &mut [f64]), jacobian: &mut dyn FnMut(&mut dyn FnMut(&[f64], &mut [f64]), &[f64], &[f64], &mut [f64]),
-    x0: Vec<f64>, f0: Vec<f64>, j0: Vec<f64>, lb: &[f64], ub: &[f64], m: usize, n: usize, opts: &Options, x_scale: Option<Vec<f64>>,
+    fun: &mut dyn FnMut(&[f64], &mut [f64]),
+    jacobian: &mut dyn FnMut(&mut dyn FnMut(&[f64], &mut [f64]), &[f64], &[f64], &mut [f64]),
+    x0: Vec<f64>,
+    f0: Vec<f64>,
+    j0: Vec<f64>,
+    lb: &[f64],
+    ub: &[f64],
+    m: usize,
+    n: usize,
+    opts: &Options,
+    x_scale: Option<Vec<f64>>,
 ) -> Result<LsqResult, String> {
     let (ftol, xtol, gtol) = (opts.ftol, opts.xtol, opts.gtol);
     let loss = opts.loss;
@@ -883,9 +934,11 @@ fn trf_bounds(
                 continue;
             }
 
-            cost_new = if loss != Loss::Linear { loss.eval(&f_new, f_scale, true).0 } else { 0.5 * dot(&f_new, &f_new) };
+            cost_new =
+                if loss != Loss::Linear { loss.eval(&f_new, f_scale, true).0 } else { 0.5 * dot(&f_new, &f_new) };
             actual_reduction = cost - cost_new;
-            let (delta_new, ratio) = update_tr_radius(delta, actual_reduction, predicted_reduction, step_h_norm, step_h_norm > 0.95 * delta);
+            let (delta_new, ratio) =
+                update_tr_radius(delta, actual_reduction, predicted_reduction, step_h_norm, step_h_norm > 0.95 * delta);
 
             let step_norm = norm(&step);
             termination_status = check_termination(actual_reduction, cost, step_norm, norm(&x), ratio, ftol, xtol);
@@ -924,7 +977,19 @@ fn trf_bounds(
 
     let status = termination_status.unwrap_or(0);
     let active_mask = find_active_constraints(&x, lb, ub, xtol);
-    Ok(LsqResult { x, cost, fun: f_true, jac: j, grad: g, optimality: g_norm, active_mask, nfev, njev, nit: iteration, status })
+    Ok(LsqResult {
+        x,
+        cost,
+        fun: f_true,
+        jac: j,
+        grad: g,
+        optimality: g_norm,
+        active_mask,
+        nfev,
+        njev,
+        nit: iteration,
+        status,
+    })
 }
 
 #[cfg(test)]
@@ -967,7 +1032,8 @@ mod tests {
             j[3] = 0.0;
         };
         let opts = Options { x_scale: XScale::Jac, ..Options::default() };
-        let r = least_squares(&mut fun, Jac::Analytic(&mut jac), &[-2.0, 2.0], &[-3.0, -3.0], &[0.5, 3.0], 2, &opts).unwrap();
+        let r = least_squares(&mut fun, Jac::Analytic(&mut jac), &[-2.0, 2.0], &[-3.0, -3.0], &[0.5, 3.0], 2, &opts)
+            .unwrap();
         // the minimum on the box is at x0 = 0.5, x1 = 0.25 (cost 0.125)
         assert!((r.x[0] - 0.5).abs() < 1e-6 && (r.x[1] - 0.25).abs() < 1e-6, "{:?}", r.x);
         assert!(r.status > 0);

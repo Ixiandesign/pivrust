@@ -43,7 +43,8 @@ pub fn frame_count(path: &Path) -> Result<usize> {
     if !is_tiff(path) {
         return Ok(1);
     }
-    let mut pages = Decoder::new(without_tables(file).map_err(|e| io(path, e))?).map_err(|e| format(path, e.to_string()))?;
+    let mut pages =
+        Decoder::new(without_tables(file).map_err(|e| io(path, e))?).map_err(|e| format(path, e.to_string()))?;
     let mut count = 1;
     while pages.more_images() {
         pages.next_image().map_err(|e| format(path, e.to_string()))?;
@@ -88,7 +89,11 @@ fn without_tables(mut file: File) -> std::io::Result<Cursor<Vec<u8>>> {
     let number = |bytes: &[u8], at: usize, size: usize| -> usize {
         let part = bytes.get(at..at + size).unwrap_or_default();
         let add = |sum: usize, byte: &u8| sum << 8 | usize::from(*byte);
-        if little { part.iter().rev().fold(0, add) } else { part.iter().fold(0, add) }
+        if little {
+            part.iter().rev().fold(0, add)
+        } else {
+            part.iter().fold(0, add)
+        }
     };
     // BigTIFF, version 43, has another layout and is left as it is
     let mut directory = if number(&bytes, 2, 2) == 42 { number(&bytes, 4, 4) } else { 0 };
@@ -165,10 +170,14 @@ pub fn write_image(path: &Path, image: &Image, depth: Depth) -> Result<()> {
     }
     let (width, height) = (image.width() as u32, image.height() as u32);
     let picture = match depth {
-        Depth::Eight => DynamicImage::ImageLuma8(ImageBuffer::from_raw(width, height, image.to_u8()).expect("the sizes agree")),
+        Depth::Eight => {
+            DynamicImage::ImageLuma8(ImageBuffer::from_raw(width, height, image.to_u8()).expect("the sizes agree"))
+        }
         Depth::Sixteen => {
             let pixels = image.data().iter().map(|v| (v.clamp(0.0, 1.0) * 65535.0).round() as u16).collect();
-            DynamicImage::ImageLuma16(ImageBuffer::<Luma<u16>, _>::from_raw(width, height, pixels).expect("the sizes agree"))
+            DynamicImage::ImageLuma16(
+                ImageBuffer::<Luma<u16>, _>::from_raw(width, height, pixels).expect("the sizes agree"),
+            )
         }
     };
     picture.save_with_format(path, kind).map_err(|e| match e {

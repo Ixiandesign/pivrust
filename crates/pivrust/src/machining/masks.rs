@@ -19,15 +19,25 @@ use crate::numerics::stats::median;
 /// The module constants of `masks.py`, read by the caller when it calls.
 #[derive(Clone, Copy, Debug)]
 pub struct Params {
+    /// Distance to keep from the edge of the material.
     pub margin_px: usize,
+    /// Height of the chip above the tool tip that is analysed.
     pub chip_height_px: usize,
+    /// A pixel moves if it changes more than this share of the usual change above the noise.
     pub moving_share: f64,
+    /// The usual change must exceed the noise by this factor.
     pub moving_ratio: f64,
+    /// Window over which changes are averaged.
     pub smooth_px: usize,
+    /// Material this close to the rake face touches it.
     pub contact_reach_px: usize,
+    /// Rows above the tip that show the rake face.
     pub face_rows: usize,
+    /// Rows next to the tip to leave out.
     pub face_tip_margin: usize,
+    /// Points further than this from the line do not count.
     pub face_outlier_px: usize,
+    /// How far from the face to look for motion.
     pub gap_search_px: usize,
 }
 
@@ -50,6 +60,7 @@ impl Default for Params {
 
 /// A pixel type of the gray frames (8 or 16 bit); `astype(np.float32)` of it is exact.
 pub trait Pixel: Copy + Sync {
+    /// The value as `f32`.
     fn to_f32(self) -> f32;
 }
 
@@ -70,8 +81,11 @@ impl Pixel for u16 {
 /// The rake face as a line, `column = slope * row + intercept`, down to the tool tip at row `tip`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Face {
+    /// Columns per row.
     pub slope: f64,
+    /// Column at row 0.
     pub intercept: f64,
+    /// Row of the tool tip.
     pub tip: usize,
 }
 
@@ -85,8 +99,11 @@ impl Face {
 /// What `refine` reports besides the masks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Report {
+    /// Distance kept from the edge of the material.
     pub margin_px: usize,
+    /// Row above which the chip was cut off.
     pub chip_cut_row: Option<usize>,
+    /// Columns between the rake face and the motion next to it.
     pub face_gap_px: Option<i64>,
 }
 
@@ -142,7 +159,14 @@ pub fn pull_in(material: &[bool], rows: usize, cols: usize, margin: usize) -> Ve
 /// frames, or `None` when the recording cannot tell. Needs `first <= last < count`.
 #[allow(clippy::too_many_arguments)]
 pub fn moving_pixels<T: Pixel>(
-    frames: &[T], materials: &[bool], tools: Option<&[bool]>, rows: usize, cols: usize, first: usize, last: usize, params: &Params,
+    frames: &[T],
+    materials: &[bool],
+    tools: Option<&[bool]>,
+    rows: usize,
+    cols: usize,
+    first: usize,
+    last: usize,
+    params: &Params,
     pool: Option<&rayon::ThreadPool>,
 ) -> Option<Vec<bool>> {
     let pixels = rows * cols;
@@ -162,7 +186,8 @@ pub fn moving_pixels<T: Pixel>(
     };
     let chunk = 16384;
     match pool {
-        Some(pool) => pool.install(|| change.par_chunks_mut(chunk).enumerate().for_each(|(i, piece)| accumulate(i * chunk, piece))),
+        Some(pool) => pool
+            .install(|| change.par_chunks_mut(chunk).enumerate().for_each(|(i, piece)| accumulate(i * chunk, piece))),
         None => {
             for (i, piece) in change.chunks_mut(chunk).enumerate() {
                 accumulate(i * chunk, piece);
@@ -196,15 +221,24 @@ pub fn moving_pixels<T: Pixel>(
 /// The points `rake_face` fits its line to.
 #[derive(Clone, Debug)]
 pub struct FacePoints {
+    /// Rows of the points.
     pub rows: Vec<usize>,
     /// The first tool column of each row.
     pub columns: Vec<usize>,
+    /// Row of the tool tip.
     pub tip: usize,
 }
 
 /// The rows of the straight part of the rake face and the first tool column in each, or `None` when too little of the
 /// face is there.
-pub fn face_points(tools: &[bool], count: usize, rows: usize, cols: usize, params: &Params, pool: Option<&rayon::ThreadPool>) -> Option<FacePoints> {
+pub fn face_points(
+    tools: &[bool],
+    count: usize,
+    rows: usize,
+    cols: usize,
+    params: &Params,
+    pool: Option<&rayon::ThreadPool>,
+) -> Option<FacePoints> {
     let pixels = rows * cols;
     assert_eq!(tools.len(), count * pixels);
     let tool = majority(tools, pixels, 0, count - 1, pool);
@@ -216,13 +250,23 @@ pub fn face_points(tools: &[bool], count: usize, rows: usize, cols: usize, param
     if selected.len() < 2 * params.face_tip_margin {
         return None;
     }
-    let columns: Vec<usize> = selected.iter().map(|&r| tool[r * cols..(r + 1) * cols].iter().position(|&t| t).expect("row has tool")).collect();
+    let columns: Vec<usize> = selected
+        .iter()
+        .map(|&r| tool[r * cols..(r + 1) * cols].iter().position(|&t| t).expect("row has tool"))
+        .collect();
     Some(FacePoints { rows: selected, columns, tip })
 }
 
 /// `rake_face(tools)`: the rake face in a stack of tool masks (the tool stands still), or `None` when too little of it
 /// is there. `Err` when the fit has fewer than two points (NumPy's `polyfit` raises or warns there).
-pub fn rake_face(tools: &[bool], count: usize, rows: usize, cols: usize, params: &Params, pool: Option<&rayon::ThreadPool>) -> Result<Option<Face>, String> {
+pub fn rake_face(
+    tools: &[bool],
+    count: usize,
+    rows: usize,
+    cols: usize,
+    params: &Params,
+    pool: Option<&rayon::ThreadPool>,
+) -> Result<Option<Face>, String> {
     let Some(points) = face_points(tools, count, rows, cols, params, pool) else { return Ok(None) };
     let tip = points.tip;
     let columns: Vec<f64> = points.columns.iter().map(|&c| c as f64).collect();
@@ -239,7 +283,9 @@ pub fn rake_face(tools: &[bool], count: usize, rows: usize, cols: usize, params:
             return Err("the rake face fit has fewer than two points".into());
         }
         (slope, intercept) = polyfit_line(&x, &y);
-        keep = (0..columns.len()).map(|i| (columns[i] - (slope * rows_f[i] + intercept)).abs() < params.face_outlier_px as f64).collect();
+        keep = (0..columns.len())
+            .map(|i| (columns[i] - (slope * rows_f[i] + intercept)).abs() < params.face_outlier_px as f64)
+            .collect();
     }
     Ok(Some(Face { slope, intercept, tip }))
 }
@@ -260,7 +306,15 @@ fn polyfit_line(x: &[f64], y: &[f64]) -> (f64, f64) {
 
 /// `face_gap(moving, material, face, top)`: how many columns short of the rake face motion is seen, the median over the
 /// rows from `top` down in which `material` touches the face; `None` when it touches in none.
-pub fn face_gap(moving: &[bool], material: &[bool], rows: usize, cols: usize, face: &Face, top: usize, params: &Params) -> Option<i64> {
+pub fn face_gap(
+    moving: &[bool],
+    material: &[bool],
+    rows: usize,
+    cols: usize,
+    face: &Face,
+    top: usize,
+    params: &Params,
+) -> Option<i64> {
     let mut gaps: Vec<f64> = Vec::new();
     let bottom = (face.tip as i64 - params.face_tip_margin as i64).min(rows as i64);
     for row in top as i64..bottom {
@@ -299,8 +353,16 @@ fn build_pool(workers: usize) -> Option<rayon::ThreadPool> {
 /// `steady` the first and last frame of the steady part (`first <= last < count`) or `None`.
 #[allow(clippy::too_many_arguments)]
 pub fn refine<T: Pixel>(
-    frames: &[T], materials: &[bool], tools: Option<&[bool]>, face: Option<Face>, count: usize, rows: usize, cols: usize,
-    steady: Option<(usize, usize)>, workers: usize, params: &Params,
+    frames: &[T],
+    materials: &[bool],
+    tools: Option<&[bool]>,
+    face: Option<Face>,
+    count: usize,
+    rows: usize,
+    cols: usize,
+    steady: Option<(usize, usize)>,
+    workers: usize,
+    params: &Params,
 ) -> (Vec<bool>, Report) {
     let pixels = rows * cols;
     assert!(frames.len() == count * pixels && materials.len() == count * pixels);

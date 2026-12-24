@@ -32,7 +32,8 @@ fn cropping_keeps_the_pixels_of_the_region() {
 #[test]
 fn a_polygon_mask_excludes_pixels_whose_centre_is_inside() {
     let mask = Mask::from_polygons(6, 5, &[vec![(0.5, 0.5), (3.5, 0.5), (3.5, 2.5), (0.5, 2.5)]]);
-    let excluded: Vec<(usize, usize)> = (0..5).flat_map(|y| (0..6).map(move |x| (x, y))).filter(|&(x, y)| mask.is_excluded(x, y)).collect();
+    let excluded: Vec<(usize, usize)> =
+        (0..5).flat_map(|y| (0..6).map(move |x| (x, y))).filter(|&(x, y)| mask.is_excluded(x, y)).collect();
     assert_eq!(excluded, [(1, 1), (2, 1), (3, 1), (1, 2), (2, 2), (3, 2)]);
 }
 

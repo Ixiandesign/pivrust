@@ -31,7 +31,12 @@ fn the_median_test_finds_planted_outliers_and_nothing_else() {
         f.u[k] += 4.0;
         f.v[k] -= 3.0;
     }
-    let flagged: Vec<usize> = (0..f.len()).filter({ let flags = Checks::default().flag(&f); move |&k| flags[k] }).collect();
+    let flagged: Vec<usize> = (0..f.len())
+        .filter({
+            let flags = Checks::default().flag(&f);
+            move |&k| flags[k]
+        })
+        .collect();
     let mut expected = planted.to_vec();
     expected.sort_unstable();
     assert_eq!(flagged, expected);
@@ -45,7 +50,9 @@ fn each_check_uses_its_own_quantity() {
     f.correlation[3] = 0.1;
     f.peak_ratio[4] = 1.05;
     f.u[5] = 9.0;
-    let only = |checks: Checks| -> Vec<usize> { checks.flag(&f).iter().enumerate().filter(|(_, x)| **x).map(|(k, _)| k).collect() };
+    let only = |checks: Checks| -> Vec<usize> {
+        checks.flag(&f).iter().enumerate().filter(|(_, x)| **x).map(|(k, _)| k).collect()
+    };
     assert_eq!(only(Checks { min_correlation: Some(0.3), ..off() }), [3]);
     assert_eq!(only(Checks { min_peak_ratio: Some(1.2), ..off() }), [4]);
     assert_eq!(only(Checks { limits: Some(Limits { u: [-8.0, 8.0], v: [-8.0, 8.0] }), ..off() }), [5]);
@@ -96,8 +103,11 @@ fn smoothing_removes_scatter_and_keeps_the_flow() {
         state = state.wrapping_mul(1664525).wrapping_add(1013904223);
         f64::from(state >> 16) / 65536.0 - 0.5
     };
-    let mut f = VectorField::from_fn(axis(20), axis(16), |x, y| (0.05 * (y - 60.0) + scatter(), -0.05 * (x - 76.0) + scatter()));
-    let error = |f: &VectorField| (f.u.iter().zip(&truth.u).map(|(a, b)| (a - b).powi(2)).sum::<f64>() / f.len() as f64).sqrt();
+    let mut f = VectorField::from_fn(axis(20), axis(16), |x, y| {
+        (0.05 * (y - 60.0) + scatter(), -0.05 * (x - 76.0) + scatter())
+    });
+    let error =
+        |f: &VectorField| (f.u.iter().zip(&truth.u).map(|(a, b)| (a - b).powi(2)).sum::<f64>() / f.len() as f64).sqrt();
     let before = error(&f);
     smooth(&mut f, None).unwrap();
     assert!(error(&f) < 0.4 * before, "{} {before}", error(&f));

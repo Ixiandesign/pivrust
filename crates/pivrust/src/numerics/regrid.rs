@@ -257,23 +257,7 @@ pub(crate) fn regrid(
                     i -= 1;
                 }
             }
-            fpgrre(
-                &mut work,
-                &x,
-                &y,
-                &z,
-                kx,
-                ky,
-                &tx,
-                nx,
-                &ty,
-                ny,
-                p,
-                &mut c,
-                &mut fp,
-                &mut fpintx,
-                &mut fpinty,
-            );
+            fpgrre(&mut work, &x, &y, &z, kx, ky, &tx, nx, &ty, ny, p, &mut c, &mut fp, &mut fpintx, &mut fpinty);
             if !fp.is_finite() {
                 // not in FITPACK: a non-finite residual means the knot placement broke down
                 // (FITPACK would continue with NaN comparisons); report it as ier = 10
@@ -342,15 +326,7 @@ pub(crate) fn regrid(
                 nplusx = nplx;
                 work.ifsx = false;
                 for _ in 1..=nplusx {
-                    fpknot(
-                        &x,
-                        &mut tx,
-                        &mut nx,
-                        &mut fpintx,
-                        &mut nrdatx,
-                        &mut nrintx,
-                        1,
-                    );
+                    fpknot(&x, &mut tx, &mut nx, &mut fpintx, &mut nrdatx, &mut nrintx, 1);
                     if nx == nmaxx {
                         onlyxknots = true;
                         entry = Goto::L10;
@@ -365,15 +341,7 @@ pub(crate) fn regrid(
                 nplusy = nply;
                 work.ifsy = false;
                 for _ in 1..=nplusy {
-                    fpknot(
-                        &y,
-                        &mut ty,
-                        &mut ny,
-                        &mut fpinty,
-                        &mut nrdaty,
-                        &mut nrinty,
-                        1,
-                    );
+                    fpknot(&y, &mut ty, &mut ny, &mut fpinty, &mut nrdaty, &mut nrinty, 1);
                     if ny == nmaxy {
                         entry = Goto::L60;
                         continue 'restart;
@@ -392,23 +360,7 @@ pub(crate) fn regrid(
         let mut it = PIteration::new(1.0, fp0 - s, fpms, acc);
         for iter in 1..=maxit {
             p = it.p;
-            fpgrre(
-                &mut work,
-                &x,
-                &y,
-                &z,
-                kx,
-                ky,
-                &tx,
-                nx,
-                &ty,
-                ny,
-                p,
-                &mut c,
-                &mut fp,
-                &mut fpintx,
-                &mut fpinty,
-            );
+            fpgrre(&mut work, &x, &y, &z, kx, ky, &tx, nx, &ty, ny, p, &mut c, &mut fp, &mut fpintx, &mut fpinty);
             if !fp.is_finite() {
                 return finish(&tx, nx, &ty, ny, &c, kx, ky, BREAKDOWN);
             }
@@ -429,23 +381,9 @@ pub(crate) fn regrid(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn finish(
-    tx: &[f64],
-    nx: usize,
-    ty: &[f64],
-    ny: usize,
-    c: &[f64],
-    kx: usize,
-    ky: usize,
-    ier: i32,
-) -> RegridFit {
+fn finish(tx: &[f64], nx: usize, ty: &[f64], ny: usize, c: &[f64], kx: usize, ky: usize, ier: i32) -> RegridFit {
     let ncof = (nx - kx - 1) * (ny - ky - 1);
-    RegridFit {
-        tx: tx[1..=nx].to_vec(),
-        ty: ty[1..=ny].to_vec(),
-        c: c[1..=ncof].to_vec(),
-        ier,
-    }
+    RegridFit { tx: tx[1..=nx].to_vec(), ty: ty[1..=ny].to_vec(), c: c[1..=ncof].to_vec(), ier }
 }
 
 /// `fpgrre`: the (smoothing, if `p > 0`) least-squares spline with the given knots on the

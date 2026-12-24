@@ -10,10 +10,10 @@ use crate::numerics::label::label;
 use crate::numerics::linalg::{gemm, MatRef};
 use crate::numerics::sum::{dot, trapezoid2};
 
+use crate::post::vectors::{fill_holes_f32, median3, validate_vectors};
 use crate::wofv::correlation::{cross_correlate, NOT_PORTED};
 use crate::wofv::image::{self, Evaluator, SplineImage};
 use crate::wofv::matrices;
-use crate::post::vectors::{fill_holes_f32, median3, validate_vectors};
 
 const FINAL_STD_LIMIT: f32 = 6.0;
 const PARTICLE_LEVEL: u8 = 80; // grey above this counts as a particle
@@ -148,15 +148,25 @@ fn spread_field(x0: &[f64], y0: &[f64], field: &[f64], side: usize) -> Vec<f64> 
 }
 
 /// `Reg.m`'s 'visc' terms: `(coefficient, left N, channel of theta, right N)` for the first and the second component.
-const FIRST: [(f64, usize, usize, usize); 5] = [(16.0, 4, 0, 0), (25.0, 2, 0, 2), (9.0, 0, 0, 4), (8.0, 1, 1, 3), (6.0, 3, 1, 1)];
-const SECOND: [(f64, usize, usize, usize); 5] = [(16.0, 0, 1, 4), (25.0, 2, 1, 2), (9.0, 4, 1, 0), (8.0, 3, 0, 1), (6.0, 1, 0, 3)];
+const FIRST: [(f64, usize, usize, usize); 5] =
+    [(16.0, 4, 0, 0), (25.0, 2, 0, 2), (9.0, 0, 0, 4), (8.0, 1, 1, 3), (6.0, 3, 1, 1)];
+const SECOND: [(f64, usize, usize, usize); 5] =
+    [(16.0, 0, 1, 4), (25.0, 2, 1, 2), (9.0, 4, 1, 0), (8.0, 3, 0, 1), (6.0, 1, 0, 3)];
 
 /// `(regularisation, data)`: the wOFV regularisation of the velocity field `(u, v)` (`rows x cols`, on the grid whose axes
 /// are `x0` (along the columns) and `y0` (along the rows)) and the robust difference between the two images warped towards
 /// each other along it. The images are `side x side`, a power of two on a side, and the grid is square.
 #[allow(clippy::too_many_arguments)]
 pub fn prediction_terms(
-    x0: &[f64], y0: &[f64], u: &[f64], v: &[f64], rows: usize, cols: usize, first: &[f64], second: &[f64], side: usize,
+    x0: &[f64],
+    y0: &[f64],
+    u: &[f64],
+    v: &[f64],
+    rows: usize,
+    cols: usize,
+    first: &[f64],
+    second: &[f64],
+    side: usize,
 ) -> Result<(f64, f64), String> {
     if first.len() != side * side || second.len() != side * side {
         return Err("The images must be square and of one size".into());
@@ -198,9 +208,23 @@ pub fn prediction_terms(
                     scaled[i * half + j] = coefficient * left_block.at(i, j);
                 }
             }
-            gemm(1.0, MatRef::new(&scaled, half, half), MatRef::new(&theta[channel], half, half), 0.0, &mut product, half);
+            gemm(
+                1.0,
+                MatRef::new(&scaled, half, half),
+                MatRef::new(&theta[channel], half, half),
+                0.0,
+                &mut product,
+                half,
+            );
             let right_block = MatRef::new(&matrices.ni[right], side, side).block(0, 0, half, half).t();
-            gemm(1.0, MatRef::new(&product, half, half), right_block, if q == 0 { 0.0 } else { 1.0 }, &mut gradient[which], half);
+            gemm(
+                1.0,
+                MatRef::new(&product, half, half),
+                right_block,
+                if q == 0 { 0.0 } else { 1.0 },
+                &mut gradient[which],
+                half,
+            );
         }
         gradient[which].iter_mut().for_each(|g| *g /= 9.0);
     }
@@ -220,7 +244,8 @@ pub fn prediction_terms(
     let regularisation = dot(&half_theta, &flat(&gradient));
 
     // the data term: both images warped halfway towards each other, along the flow and against it
-    let half_flow = [flow[0].iter().map(|f| f / 2.0).collect::<Vec<f64>>(), flow[1].iter().map(|f| f / 2.0).collect::<Vec<f64>>()];
+    let half_flow =
+        [flow[0].iter().map(|f| f / 2.0).collect::<Vec<f64>>(), flow[1].iter().map(|f| f / 2.0).collect::<Vec<f64>>()];
     let forward_image = SplineImage::new(&first, side, side)?;
     let reverse_image = SplineImage::new(&second, side, side)?;
     let mut forward = vec![0.0; side * side];
@@ -246,7 +271,16 @@ pub fn suggest(first: &[u8], second: &[u8], side: usize) -> Result<(i64, i64), S
     let first = preprocess(first, side, side);
     let second = preprocess(second, side, side);
     let window = window_size(&first, &second, side, side)?.window as i64;
-    let found = cross_correlate(&scaled_f32(&first), &scaled_f32(&second), side, side, 2 * window, window, Some(window as f64), false)?;
+    let found = cross_correlate(
+        &scaled_f32(&first),
+        &scaled_f32(&second),
+        side,
+        side,
+        2 * window,
+        window,
+        Some(window as f64),
+        false,
+    )?;
     let nothing = |why: &str| format!("There is nothing to follow in this square: {why}");
     if !(found.u.iter().any(|v| v.is_finite()) && found.v.iter().any(|v| v.is_finite())) {
         return Err(nothing("the correlation found no vector"));
@@ -255,9 +289,19 @@ pub fn suggest(first: &[u8], second: &[u8], side: usize) -> Result<(i64, i64), S
     let u = fill_holes_f32(&u, found.rows, found.cols, 4)?;
     let v = fill_holes_f32(&v, found.rows, found.cols, 4)?;
     let wide = |field: &[f32]| field.iter().map(|&a| a as f64).collect::<Vec<f64>>();
-    let (x0, y0): (Vec<f64>, Vec<f64>) = (found.x.iter().map(|&a| a as f64).collect(), found.y.iter().map(|&a| a as f64).collect());
-    let (regularisation, data) =
-        prediction_terms(&x0, &y0, &wide(&u), &wide(&v), found.rows, found.cols, &wide_u8(&first), &wide_u8(&second), side)?;
+    let (x0, y0): (Vec<f64>, Vec<f64>) =
+        (found.x.iter().map(|&a| a as f64).collect(), found.y.iter().map(|&a| a as f64).collect());
+    let (regularisation, data) = prediction_terms(
+        &x0,
+        &y0,
+        &wide(&u),
+        &wide(&v),
+        found.rows,
+        found.cols,
+        &wide_u8(&first),
+        &wide_u8(&second),
+        side,
+    )?;
     if !(regularisation.is_finite() && regularisation != 0.0 && data > 0.0) {
         return Err(nothing("no motion between the two frames"));
     }

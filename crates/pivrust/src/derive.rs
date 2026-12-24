@@ -91,7 +91,9 @@ impl Quantity {
         match self {
             Self::U | Self::V | Self::Speed => units.velocity.clone(),
             Self::Angle => "°".into(),
-            Self::QCriterion => time.map_or_else(|| format!("({}/{})²", units.velocity, units.length), |t| format!("1/{t}²")),
+            Self::QCriterion => {
+                time.map_or_else(|| format!("({}/{})²", units.velocity, units.length), |t| format!("1/{t}²"))
+            }
             _ => time.map_or_else(|| format!("{}/{}", units.velocity, units.length), |t| format!("1/{t}")),
         }
     }
@@ -145,7 +147,11 @@ pub fn compute(field: &VectorField, quantity: Quantity, method: Derivative) -> V
                 Quantity::QCriterion => -0.5 * (ux * ux + vy * vy) - uy * vx,
                 Quantity::SwirlingStrength => {
                     let turning = -(0.25 * (ux - vy).powi(2) + uy * vx);
-                    if turning.is_nan() { turning } else { turning.max(0.0).sqrt() }
+                    if turning.is_nan() {
+                        turning
+                    } else {
+                        turning.max(0.0).sqrt()
+                    }
                 }
                 _ => unreachable!("handled above"),
             }

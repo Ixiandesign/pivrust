@@ -40,14 +40,21 @@ impl Kernel {
             Interpolation::Linear => (1.0 - d.abs()).max(0.0),
             Interpolation::Cubic => bspline(d),
             Interpolation::Sinc => {
-                let sinc = |x: f64| if x.abs() < 1e-12 { 1.0 } else { (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x) };
+                let sinc = |x: f64| {
+                    if x.abs() < 1e-12 {
+                        1.0
+                    } else {
+                        (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x)
+                    }
+                };
                 sinc(d) * sinc((d / 4.0).clamp(-1.0, 1.0))
             }
         };
         let mut weights = Vec::with_capacity((PHASES + 1) * taps);
         for phase in 0..=PHASES {
             let fraction = phase as f64 / PHASES as f64;
-            let row: Vec<f64> = (0..taps).map(|t| shape(fraction - (t as f64 - (taps as f64 / 2.0 - 1.0).max(0.0)))).collect();
+            let row: Vec<f64> =
+                (0..taps).map(|t| shape(fraction - (t as f64 - (taps as f64 / 2.0 - 1.0).max(0.0)))).collect();
             let sum: f64 = row.iter().sum();
             weights.extend(row.iter().map(|w| (w / sum) as f32));
         }
@@ -133,9 +140,14 @@ impl Sampler {
         let mirror = |k: isize, n: usize| -> usize {
             let period = (2 * n as isize - 2).max(1);
             let k = k.rem_euclid(period);
-            if k < n as isize { k as usize } else { (period - k) as usize }
+            if k < n as isize {
+                k as usize
+            } else {
+                (period - k) as usize
+            }
         };
-        let columns: Vec<usize> = (0..width + 2 * BORDER).map(|k| mirror(k as isize - BORDER as isize, width)).collect();
+        let columns: Vec<usize> =
+            (0..width + 2 * BORDER).map(|k| mirror(k as isize - BORDER as isize, width)).collect();
         let mut data = Vec::with_capacity((width + 2 * BORDER) * (height + 2 * BORDER));
         for row in 0..height + 2 * BORDER {
             let from = mirror(row as isize - BORDER as isize, height) * width;
@@ -202,7 +214,14 @@ pub(crate) struct Surface {
 impl Surface {
     /// `values` on `columns` x `rows` points `step` px apart, starting at `origin`; usable up to `beyond` px outside.
     /// The slope outside is taken over a length of `baseline` px, so that scatter is not magnified.
-    pub(crate) fn new(values: &[f64], columns: usize, origin: (f64, f64), step: f64, beyond: f64, baseline: f64) -> Self {
+    pub(crate) fn new(
+        values: &[f64],
+        columns: usize,
+        origin: (f64, f64),
+        step: f64,
+        beyond: f64,
+        baseline: f64,
+    ) -> Self {
         let rows = values.len() / columns;
         let extra = (beyond / step).ceil() as usize + 5; // five points let the effect of the mirrored end die out
         let (wide, tall) = (columns + 2 * extra, rows + 2 * extra);
@@ -242,7 +261,8 @@ impl Surface {
 
     /// Values at every combination of the given positions, row by row.
     pub(crate) fn grid(&self, xs: &[f64], ys: &[f64]) -> Vec<f32> {
-        let columns: Vec<(usize, [f32; 4])> = xs.iter().map(|&x| self.weights(x, self.origin.0, self.columns)).collect();
+        let columns: Vec<(usize, [f32; 4])> =
+            xs.iter().map(|&x| self.weights(x, self.origin.0, self.columns)).collect();
         let mut out = vec![0.0; xs.len() * ys.len()];
         out.par_chunks_mut(xs.len()).zip(ys).for_each(|(row, &y)| {
             let (first, w) = self.weights(y, self.origin.1, self.rows);
@@ -281,17 +301,20 @@ mod tests {
         let (du, dv) = (vec![0.37; 48 * 40], vec![-0.42; 48 * 40]);
         let worst = |kind| {
             let warped = Sampler::new(&image, kind).warp(&du, &dv, 1.0);
-            let error = |x: usize, y: usize| (f64::from(warped[y * 48 + x]) - wave(x as f64 + 0.37, y as f64 - 0.42)).abs();
+            let error =
+                |x: usize, y: usize| (f64::from(warped[y * 48 + x]) - wave(x as f64 + 0.37, y as f64 - 0.42)).abs();
             (6..34).flat_map(|y| (6..42).map(move |x| (x, y))).fold(0.0f64, |w, (x, y)| w.max(error(x, y)))
         };
-        let (linear, cubic, sinc) = (worst(Interpolation::Linear), worst(Interpolation::Cubic), worst(Interpolation::Sinc));
+        let (linear, cubic, sinc) =
+            (worst(Interpolation::Linear), worst(Interpolation::Cubic), worst(Interpolation::Sinc));
         assert!(cubic < linear / 10.0 && sinc < linear / 10.0, "{linear} {cubic} {sinc}");
     }
 
     #[test]
     fn a_surface_goes_through_its_points_and_continues_straight() {
         let slope = |x: f64, y: f64| 0.3 * x - 0.1 * y + 2.0;
-        let values: Vec<f64> = (0..5).flat_map(|r| (0..7).map(move |c| slope(15.5 + 16.0 * c as f64, 15.5 + 16.0 * r as f64))).collect();
+        let values: Vec<f64> =
+            (0..5).flat_map(|r| (0..7).map(move |c| slope(15.5 + 16.0 * c as f64, 15.5 + 16.0 * r as f64))).collect();
         let surface = Surface::new(&values, 7, (15.5, 15.5), 16.0, 40.0, 32.0);
         let (xs, ys) = ([-10.0, 0.0, 15.5, 40.0, 111.5, 140.0], [-5.0, 31.5, 79.5, 100.0]);
         for (k, value) in surface.grid(&xs, &ys).iter().enumerate() {

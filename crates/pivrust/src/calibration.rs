@@ -76,7 +76,8 @@ impl Calibration {
         out.u.iter_mut().for_each(|u| *u = *u * speed - self.offset.0);
         out.v.iter_mut().for_each(|v| *v = up * *v * speed - self.offset.1);
         out.uncertainty_u.iter_mut().chain(&mut out.uncertainty_v).for_each(|e| *e *= speed as f32);
-        out.units = Units { length: self.length_unit.clone(), velocity: format!("{}/{}", self.length_unit, self.time_unit) };
+        out.units =
+            Units { length: self.length_unit.clone(), velocity: format!("{}/{}", self.length_unit, self.time_unit) };
         out
     }
 }
@@ -116,7 +117,10 @@ impl Rectification {
     pub fn fit(points: &[((f64, f64), (f64, f64))], model: Model) -> Result<Self> {
         let needed = if model == Model::Projective { 4 } else { 10 };
         if points.len() < needed {
-            return Err(Error::setting("points", format!("this model needs at least {needed} points, not {}", points.len())));
+            return Err(Error::setting(
+                "points",
+                format!("this model needs at least {needed} points, not {}", points.len()),
+            ));
         }
         let n = points.len() as f64;
         let mean = |f: &dyn Fn(&((f64, f64), (f64, f64))) -> f64| points.iter().map(f).sum::<f64>() / n;
@@ -127,7 +131,8 @@ impl Rectification {
             return Err(Error::setting("points", "the points must not lie on one line"));
         }
         let mut out = Self { model, centre, scale: 1.0 / (xx + yy).sqrt(), coefficients: Vec::new(), residual: 0.0 };
-        let flat: Vec<(f64, f64)> = points.iter().map(|(_, (x, y))| ((x - centre.0) * out.scale, (y - centre.1) * out.scale)).collect();
+        let flat: Vec<(f64, f64)> =
+            points.iter().map(|(_, (x, y))| ((x - centre.0) * out.scale, (y - centre.1) * out.scale)).collect();
         match model {
             Model::Cubic => {
                 let matrix: Vec<f64> = flat.iter().flat_map(|(x, y)| powers(*x, *y)).collect();

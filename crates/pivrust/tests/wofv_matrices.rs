@@ -15,7 +15,9 @@ fn compare(m: &Matrices, expected: &[f64]) {
         }
     }
     let parts = [&m.fw, &m.fw_inv, &m.ni[0], &m.ni[1], &m.ni[2], &m.ni[3], &m.ni[4], &dense];
-    for (part, name) in parts.iter().zip(["Fw", "FwInv", "N0", "N1", "N2", "N3", "N4", "D"]).enumerate().map(|(k, (p, n))| ((k, p), n)) {
+    for (part, name) in
+        parts.iter().zip(["Fw", "FwInv", "N0", "N1", "N2", "N3", "N4", "D"]).enumerate().map(|(k, (p, n))| ((k, p), n))
+    {
         let (k, values) = part;
         let reference = &expected[k * size..(k + 1) * size];
         let scale = reference.iter().fold(0.0f64, |a, v| a.max(v.abs()));
@@ -55,7 +57,8 @@ fn transform_and_inverse_cancel() {
 fn difference_matrix_is_exact_for_a_parabola() {
     let m = get(32).unwrap();
     for i in 0..32 {
-        let slope: f64 = (m.dmat.indptr[i]..m.dmat.indptr[i + 1]).map(|k| m.dmat.data[k] * (m.dmat.indices[k] as f64).powi(2)).sum();
+        let slope: f64 =
+            (m.dmat.indptr[i]..m.dmat.indptr[i + 1]).map(|k| m.dmat.data[k] * (m.dmat.indices[k] as f64).powi(2)).sum();
         assert!((slope - 2.0 * i as f64).abs() < 1e-10, "row {i}: {slope}");
     }
 }

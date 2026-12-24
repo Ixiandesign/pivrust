@@ -11,12 +11,25 @@ use crate::numerics::lstsq::lstsq;
 
 /// Decomposition low-pass filter of bior6.8 (Cohen, Daubechies and Feauveau), centre last; the rest is its mirror.
 const LOW: [f64; 9] = [
-    0.0019088317364812906, -0.0019142861290887667, -0.016990639867602342, 0.01193456527972926, 0.04973290349094079,
-    -0.07726317316720414, -0.09405920349573646, 0.4207962846098268, 0.8259229974584023,
+    0.0019088317364812906,
+    -0.0019142861290887667,
+    -0.016990639867602342,
+    0.01193456527972926,
+    0.04973290349094079,
+    -0.07726317316720414,
+    -0.09405920349573646,
+    0.4207962846098268,
+    0.8259229974584023,
 ];
 /// Reconstruction low-pass filter of bior6.8, centre last; the rest is its mirror.
-const RECONSTRUCTION_LOW: [f64; 6] =
-    [0.014426282505624435, 0.014467504896790148, -0.07872200106262882, -0.04036797903033992, 0.41784910915027457, 0.7589077294536541];
+const RECONSTRUCTION_LOW: [f64; 6] = [
+    0.014426282505624435,
+    0.014467504896790148,
+    -0.07872200106262882,
+    -0.04036797903033992,
+    0.41784910915027457,
+    0.7589077294536541,
+];
 /// Length MATLAB and PyWavelets pad both filters to.
 const PADDED: usize = 18;
 
@@ -27,7 +40,7 @@ fn mirrored(half: &[f64]) -> Vec<f64> {
 /// The high-pass partner of a symmetric low-pass filter: the sign alternates, positive at the centre.
 fn alternating(filter: &[f64]) -> Vec<f64> {
     let centre = filter.len() / 2;
-    filter.iter().enumerate().map(|(k, v)| if (k + centre) % 2 == 0 { *v } else { -v }).collect()
+    filter.iter().enumerate().map(|(k, v)| if (k + centre).is_multiple_of(2) { *v } else { -v }).collect()
 }
 
 /// Convolution with `filter` (centred) as an `n x n` matrix, with whole-sample symmetric edges.
@@ -36,7 +49,11 @@ fn symmetric_filter(filter: &[f64], n: usize) -> Vec<f64> {
     let size = n as i64;
     let entry = |p: i64, q: i64, shift: i64| -> f64 {
         let k = p - q - shift + half;
-        if (0..filter.len() as i64).contains(&k) { filter[k as usize] } else { 0.0 }
+        if (0..filter.len() as i64).contains(&k) {
+            filter[k as usize]
+        } else {
+            0.0
+        }
     };
     let mut out = vec![0.0; n * n];
     for p in 0..size {
@@ -117,7 +134,7 @@ fn inverse(a: &[f64], n: usize) -> Vec<f64> {
 /// Connection coefficients of the reconstruction scaling function for derivative `order`: the eigenvector of the
 /// two-scale matrix for eigenvalue `2^-order`, scaled so that it differentiates `x^order` exactly.
 fn connection_coefficients(order: u32) -> Vec<f64> {
-    let mut filter = vec![0.0; PADDED];
+    let mut filter = [0.0; PADDED];
     filter[3..14].copy_from_slice(&mirrored(&RECONSTRUCTION_LOW));
     let dim = 2 * PADDED - 3;
     // entries below this are treated as zero, as PIVlab does: the cube of the smallest filter value's power of ten
@@ -126,7 +143,9 @@ fn connection_coefficients(order: u32) -> Vec<f64> {
     for n in 0..dim {
         for m in 0..dim {
             let sum: f64 = (0..PADDED)
-                .filter_map(|p| (m + p + PADDED - 2).checked_sub(2 * n).filter(|&k| k < PADDED).map(|k| filter[p] * filter[k]))
+                .filter_map(|p| {
+                    (m + p + PADDED - 2).checked_sub(2 * n).filter(|&k| k < PADDED).map(|k| filter[p] * filter[k])
+                })
                 .sum();
             if sum.abs() > negligible {
                 a[n * dim + m] = sum;
@@ -139,7 +158,7 @@ fn connection_coefficients(order: u32) -> Vec<f64> {
     }
     let factorial: f64 = (1..=order).map(f64::from).product();
     let mut b = vec![0.0; dim + 1];
-    b[dim] = if order % 2 == 0 { factorial } else { -factorial };
+    b[dim] = if order.is_multiple_of(2) { factorial } else { -factorial };
     let mut out = lstsq(&a, dim + 1, dim, &b);
     if order % 2 == 1 {
         out[dim / 2] = 0.0;

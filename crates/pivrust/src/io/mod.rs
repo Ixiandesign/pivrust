@@ -71,7 +71,12 @@ impl FieldFormat {
 /// If the format is unknown, a column has the wrong length or the file cannot be written.
 pub fn write_field(path: &Path, field: &VectorField, extra: &[Column]) -> Result<()> {
     if let Some(column) = extra.iter().find(|c| c.values.len() != field.len()) {
-        return Err(Error::Size(format!("`{}` has {} values for {} grid points", column.name, column.values.len(), field.len())));
+        return Err(Error::Size(format!(
+            "`{}` has {} values for {} grid points",
+            column.name,
+            column.values.len(),
+            field.len()
+        )));
     }
     let format = FieldFormat::of(path)?;
     let table = Table::new(field, extra);
@@ -94,7 +99,11 @@ pub fn write_field(path: &Path, field: &VectorField, extra: &[Column]) -> Result
 pub fn read_field(path: &Path) -> Result<VectorField> {
     let bytes = std::fs::read(path).map_err(|e| io(path, e))?;
     let content = String::from_utf8_lossy(&bytes);
-    let field = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) { text::read_json(&content) } else { text::read_csv(&content) };
+    let field = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
+        text::read_json(&content)
+    } else {
+        text::read_csv(&content)
+    };
     field.map_err(|reason| format(path, reason))
 }
 

@@ -57,7 +57,9 @@ impl Statistics {
             self.masked = vec![true; n];
             field.clone()
         });
-        let near = |a: &[f64], b: &[f64], step: f64| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| (p - q).abs() <= 1e-6 * step.abs());
+        let near = |a: &[f64], b: &[f64], step: f64| {
+            a.len() == b.len() && a.iter().zip(b).all(|(p, q)| (p - q).abs() <= 1e-6 * step.abs())
+        };
         let (dx, dy) = first.spacing();
         if !near(&first.x, &field.x, dx) || !near(&first.y, &field.y, dy) || first.units != field.units {
             return Err(Error::Size("the fields do not share one grid and unit".into()));
@@ -87,9 +89,17 @@ impl Statistics {
     pub fn finish(&self, least: usize) -> Result<Averages> {
         let first = self.first.as_ref().ok_or_else(|| Error::Computation("there are no fields to average".into()))?;
         let enough = |k: usize| self.count[k] >= least.max(1);
-        let keep = |values: &[f64]| values.iter().enumerate().map(|(k, v)| if enough(k) { *v } else { f64::NAN }).collect::<Vec<f64>>();
+        let keep = |values: &[f64]| {
+            values.iter().enumerate().map(|(k, v)| if enough(k) { *v } else { f64::NAN }).collect::<Vec<f64>>()
+        };
         let moment = |sums: &[f64]| {
-            let of = |(k, s): (usize, &f64)| if enough(k) && self.count[k] > 1 { s / (self.count[k] - 1) as f64 } else { f64::NAN };
+            let of = |(k, s): (usize, &f64)| {
+                if enough(k) && self.count[k] > 1 {
+                    s / (self.count[k] - 1) as f64
+                } else {
+                    f64::NAN
+                }
+            };
             sums.iter().enumerate().map(of).collect::<Vec<f64>>()
         };
         let (uu, vv, uv) = (moment(&self.sums[0]), moment(&self.sums[1]), moment(&self.sums[2]));
@@ -100,7 +110,8 @@ impl Statistics {
                 *status = Status::Masked;
             }
         }
-        let error = |variance: &[f64]| variance.iter().zip(&self.count).map(|(s, n)| (s / *n as f64).sqrt() as f32).collect();
+        let error =
+            |variance: &[f64]| variance.iter().zip(&self.count).map(|(s, n)| (s / *n as f64).sqrt() as f32).collect();
         (mean.uncertainty_u, mean.uncertainty_v) = (error(&uu), error(&vv));
         Ok(Averages { mean, uu, vv, uv, count: self.count.clone() })
     }

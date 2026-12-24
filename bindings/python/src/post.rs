@@ -1,12 +1,14 @@
 //! Python bindings of the post-PIV numerics (`pivrust::post::fields`, `pivrust::post::extract`). Arrays must be C-contiguous float64
 //! (or, for the velocity stacks, float32 or float64); The caller makes them so.
 
-use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3, PyUntypedArrayMethods};
+use numpy::{
+    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3, PyUntypedArrayMethods,
+};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
 
-use pivrust::post::{extract, fields};
+use ::pivrust::post::{extract, fields};
 
 fn slice1<'a>(a: &'a PyReadonlyArray1<'_, f64>) -> PyResult<&'a [f64]> {
     a.as_slice().map_err(|_| PyValueError::new_err("array must be C-contiguous"))
@@ -33,7 +35,11 @@ fn paths<'py>(py: Python<'py>, paths: Vec<Vec<[f64; 2]>>) -> PyResult<Vec<Bound<
 /// MATLAB `inpolygon` of the points `(xq, yq)` against the polygon `(xv, yv)`.
 #[pyfunction]
 fn points_in_polygon<'py>(
-    py: Python<'py>, xq: PyReadonlyArray1<'py, f64>, yq: PyReadonlyArray1<'py, f64>, xv: PyReadonlyArray1<'py, f64>, yv: PyReadonlyArray1<'py, f64>,
+    py: Python<'py>,
+    xq: PyReadonlyArray1<'py, f64>,
+    yq: PyReadonlyArray1<'py, f64>,
+    xv: PyReadonlyArray1<'py, f64>,
+    yv: PyReadonlyArray1<'py, f64>,
 ) -> PyResult<Bound<'py, PyArray1<bool>>> {
     let (x, y, px, py_) = (slice1(&xq)?, slice1(&yq)?, slice1(&xv)?, slice1(&yv)?);
     if x.len() != y.len() || px.len() != py_.len() {
@@ -44,7 +50,10 @@ fn points_in_polygon<'py>(
 
 /// `(angle_deg, major, minor, cx, cy)` of the polygon's equivalent ellipse.
 #[pyfunction]
-fn compute_equivalent_ellipse(xv: PyReadonlyArray1<f64>, yv: PyReadonlyArray1<f64>) -> PyResult<(f64, f64, f64, f64, f64)> {
+fn compute_equivalent_ellipse(
+    xv: PyReadonlyArray1<f64>,
+    yv: PyReadonlyArray1<f64>,
+) -> PyResult<(f64, f64, f64, f64, f64)> {
     Ok(extract::compute_equivalent_ellipse(slice1(&xv)?, slice1(&yv)?))
 }
 
@@ -53,15 +62,39 @@ fn compute_equivalent_ellipse(xv: PyReadonlyArray1<f64>, yv: PyReadonlyArray1<f6
 #[pyo3(signature = (field, x_axis, y_axis, poly_x, poly_y, n_points=None, pixel_size_m=1e-6))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn sample_polyline_bicubic<'py>(
-    py: Python<'py>, field: PyReadonlyArray2<'py, f64>, x_axis: PyReadonlyArray1<'py, f64>, y_axis: PyReadonlyArray1<'py, f64>,
-    poly_x: PyReadonlyArray1<'py, f64>, poly_y: PyReadonlyArray1<'py, f64>, n_points: Option<usize>, pixel_size_m: f64,
-) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
+    py: Python<'py>,
+    field: PyReadonlyArray2<'py, f64>,
+    x_axis: PyReadonlyArray1<'py, f64>,
+    y_axis: PyReadonlyArray1<'py, f64>,
+    poly_x: PyReadonlyArray1<'py, f64>,
+    poly_y: PyReadonlyArray1<'py, f64>,
+    n_points: Option<usize>,
+    pixel_size_m: f64,
+) -> PyResult<(
+    Bound<'py, PyArray1<f64>>,
+    Bound<'py, PyArray1<f64>>,
+    Bound<'py, PyArray1<f64>>,
+    Bound<'py, PyArray1<f64>>,
+)> {
     let (rows, cols) = (field.shape()[0], field.shape()[1]);
     let (cx, cy, values, distance) = extract::sample_polyline_bicubic(
-        slice2(&field)?, rows, cols, slice1(&x_axis)?, slice1(&y_axis)?, slice1(&poly_x)?, slice1(&poly_y)?, n_points, pixel_size_m,
+        slice2(&field)?,
+        rows,
+        cols,
+        slice1(&x_axis)?,
+        slice1(&y_axis)?,
+        slice1(&poly_x)?,
+        slice1(&poly_y)?,
+        n_points,
+        pixel_size_m,
     )
     .map_err(PyValueError::new_err)?;
-    Ok((PyArray1::from_vec(py, cx), PyArray1::from_vec(py, cy), PyArray1::from_vec(py, values), PyArray1::from_vec(py, distance)))
+    Ok((
+        PyArray1::from_vec(py, cx),
+        PyArray1::from_vec(py, cy),
+        PyArray1::from_vec(py, values),
+        PyArray1::from_vec(py, distance),
+    ))
 }
 
 /// `+plot/mmstream2.m`: Heun streamlines of `(u, v)` on the axes `x_vec`, `y_vec` from the starts `(x0, y0)`.
@@ -69,15 +102,29 @@ fn sample_polyline_bicubic<'py>(
 #[pyo3(signature = (x_vec, y_vec, u, v, x0, y0, mark="on", step=0.1))]
 #[allow(clippy::too_many_arguments)]
 fn integrate_mmstream2<'py>(
-    py: Python<'py>, x_vec: PyReadonlyArray1<'py, f64>, y_vec: PyReadonlyArray1<'py, f64>, u: PyReadonlyArray2<'py, f64>, v: PyReadonlyArray2<'py, f64>,
-    x0: PyReadonlyArray1<'py, f64>, y0: PyReadonlyArray1<'py, f64>, mark: &str, step: f64,
+    py: Python<'py>,
+    x_vec: PyReadonlyArray1<'py, f64>,
+    y_vec: PyReadonlyArray1<'py, f64>,
+    u: PyReadonlyArray2<'py, f64>,
+    v: PyReadonlyArray2<'py, f64>,
+    x0: PyReadonlyArray1<'py, f64>,
+    y0: PyReadonlyArray1<'py, f64>,
+    mark: &str,
+    step: f64,
 ) -> PyResult<Vec<Bound<'py, PyArray2<f64>>>> {
-    let letter = mark.chars().next().map(|c| c.to_ascii_lowercase()).ok_or_else(|| PyValueError::new_err("mark must be 'start', 'end', or 'on'"))?;
-    let (xs, ys, us, vs, sx, sy) = (slice1(&x_vec)?, slice1(&y_vec)?, slice2(&u)?, slice2(&v)?, slice1(&x0)?, slice1(&y0)?);
+    let letter = mark
+        .chars()
+        .next()
+        .map(|c| c.to_ascii_lowercase())
+        .ok_or_else(|| PyValueError::new_err("mark must be 'start', 'end', or 'on'"))?;
+    let (xs, ys, us, vs, sx, sy) =
+        (slice1(&x_vec)?, slice1(&y_vec)?, slice2(&u)?, slice2(&v)?, slice1(&x0)?, slice1(&y0)?);
     if us.len() != xs.len() * ys.len() || vs.len() != us.len() {
         return Err(PyValueError::new_err("u and v must be len(y_vec) x len(x_vec)"));
     }
-    let result = py.detach(|| extract::integrate_mmstream2(xs, ys, us, vs, sx, sy, letter, step)).map_err(PyValueError::new_err)?;
+    let result = py
+        .detach(|| extract::integrate_mmstream2(xs, ys, us, vs, sx, sy, letter, step))
+        .map_err(PyValueError::new_err)?;
     paths(py, result)
 }
 
@@ -86,10 +133,19 @@ fn integrate_mmstream2<'py>(
 #[pyo3(signature = (x_vec, y_vec, u, v, x0, y0, bidirectional=true, step=0.1, max_steps=10000))]
 #[allow(clippy::too_many_arguments)]
 fn integrate_stream2<'py>(
-    py: Python<'py>, x_vec: PyReadonlyArray1<'py, f64>, y_vec: PyReadonlyArray1<'py, f64>, u: PyReadonlyArray2<'py, f64>, v: PyReadonlyArray2<'py, f64>,
-    x0: PyReadonlyArray1<'py, f64>, y0: PyReadonlyArray1<'py, f64>, bidirectional: bool, step: f64, max_steps: usize,
+    py: Python<'py>,
+    x_vec: PyReadonlyArray1<'py, f64>,
+    y_vec: PyReadonlyArray1<'py, f64>,
+    u: PyReadonlyArray2<'py, f64>,
+    v: PyReadonlyArray2<'py, f64>,
+    x0: PyReadonlyArray1<'py, f64>,
+    y0: PyReadonlyArray1<'py, f64>,
+    bidirectional: bool,
+    step: f64,
+    max_steps: usize,
 ) -> PyResult<Vec<Bound<'py, PyArray2<f64>>>> {
-    let (xs, ys, us, vs, sx, sy) = (slice1(&x_vec)?, slice1(&y_vec)?, slice2(&u)?, slice2(&v)?, slice1(&x0)?, slice1(&y0)?);
+    let (xs, ys, us, vs, sx, sy) =
+        (slice1(&x_vec)?, slice1(&y_vec)?, slice2(&u)?, slice2(&v)?, slice1(&x0)?, slice1(&y0)?);
     if us.len() != xs.len() * ys.len() || vs.len() != us.len() {
         return Err(PyValueError::new_err("u and v must be len(y_vec) x len(x_vec)"));
     }
@@ -99,7 +155,13 @@ fn integrate_stream2<'py>(
 /// `trim_streamline` of an `n x 2` path.
 #[pyfunction]
 #[pyo3(signature = (xy, left_pct=0.0, right_pct=0.0, max_vertices=None))]
-fn trim_streamline<'py>(py: Python<'py>, xy: PyReadonlyArray2<'py, f64>, left_pct: f64, right_pct: f64, max_vertices: Option<usize>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+fn trim_streamline<'py>(
+    py: Python<'py>,
+    xy: PyReadonlyArray2<'py, f64>,
+    left_pct: f64,
+    right_pct: f64,
+    max_vertices: Option<usize>,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let data = slice2(&xy)?;
     let points: Vec<[f64; 2]> = data.chunks_exact(2).map(|c| [c[0], c[1]]).collect();
     let out = extract::trim_streamline(&points, left_pct, right_pct, max_vertices);
@@ -113,7 +175,14 @@ fn trim_streamline<'py>(py: Python<'py>, xy: PyReadonlyArray2<'py, f64>, left_pc
 #[pyo3(signature = (u, v, fps, pixel_size_m=1e-6, subtr_u=0.0, subtr_v=0.0, dx_px=1.0, dy_px=1.0))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn derived_fields<'py>(
-    py: Python<'py>, u: PyReadonlyArray2<'py, f64>, v: PyReadonlyArray2<'py, f64>, fps: f64, pixel_size_m: f64, subtr_u: f64, subtr_v: f64, dx_px: f64,
+    py: Python<'py>,
+    u: PyReadonlyArray2<'py, f64>,
+    v: PyReadonlyArray2<'py, f64>,
+    fps: f64,
+    pixel_size_m: f64,
+    subtr_u: f64,
+    subtr_v: f64,
+    dx_px: f64,
     dy_px: f64,
 ) -> PyResult<Vec<Bound<'py, PyArray2<f64>>>> {
     let (rows, cols) = (u.shape()[0], u.shape()[1]);
@@ -128,7 +197,12 @@ fn derived_fields<'py>(
 /// The MAD outlier mask of a shear-rate field.
 #[pyfunction]
 #[pyo3(signature = (field, k=3.0, window=9))]
-fn sr_outlier_mask<'py>(py: Python<'py>, field: PyReadonlyArray2<'py, f64>, k: f64, window: usize) -> PyResult<Bound<'py, PyArray2<bool>>> {
+fn sr_outlier_mask<'py>(
+    py: Python<'py>,
+    field: PyReadonlyArray2<'py, f64>,
+    k: f64,
+    window: usize,
+) -> PyResult<Bound<'py, PyArray2<bool>>> {
     let (rows, cols) = (field.shape()[0], field.shape()[1]);
     let data = slice2(&field)?;
     let mask = py.detach(|| fields::sr_outlier_mask(data, rows, cols, k, window));
@@ -152,7 +226,10 @@ macro_rules! with_stack {
 #[pyfunction]
 #[pyo3(signature = (stack, at_least=None, ddof=1))]
 fn temporal_statistics<'py>(
-    py: Python<'py>, stack: &Bound<'py, PyAny>, at_least: Option<usize>, ddof: i64,
+    py: Python<'py>,
+    stack: &Bound<'py, PyAny>,
+    at_least: Option<usize>,
+    ddof: i64,
 ) -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<f64>>)> {
     with_stack!(stack, s, {
         let (pairs, rows, cols) = (s.shape()[0], s.shape()[1], s.shape()[2]);
@@ -171,8 +248,16 @@ fn temporal_statistics<'py>(
 #[pyo3(signature = (u_stack, v_stack, fps, pixel_size_m=1e-6, subtr_u=0.0, subtr_v=0.0, dx_px=1.0, dy_px=1.0, at_least=None))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn batch_derived_stats<'py>(
-    py: Python<'py>, u_stack: &Bound<'py, PyAny>, v_stack: &Bound<'py, PyAny>, fps: f64, pixel_size_m: f64, subtr_u: f64, subtr_v: f64, dx_px: f64,
-    dy_px: f64, at_least: Option<usize>,
+    py: Python<'py>,
+    u_stack: &Bound<'py, PyAny>,
+    v_stack: &Bound<'py, PyAny>,
+    fps: f64,
+    pixel_size_m: f64,
+    subtr_u: f64,
+    subtr_v: f64,
+    dx_px: f64,
+    dy_px: f64,
+    at_least: Option<usize>,
 ) -> PyResult<(Vec<Bound<'py, PyArray2<f64>>>, Bound<'py, PyArray2<i64>>)> {
     macro_rules! run {
         ($us:ident, $vs:ident) => {{
@@ -184,9 +269,32 @@ fn batch_derived_stats<'py>(
                 $us.as_slice().map_err(|_| PyValueError::new_err("array must be C-contiguous"))?,
                 $vs.as_slice().map_err(|_| PyValueError::new_err("array must be C-contiguous"))?,
             );
-            let r = py.detach(|| fields::batch_derived_stats(a, b, pairs, rows, cols, fps, pixel_size_m, subtr_u, subtr_v, dx_px, dy_px, at_least));
+            let r = py.detach(|| {
+                fields::batch_derived_stats(
+                    a,
+                    b,
+                    pairs,
+                    rows,
+                    cols,
+                    fps,
+                    pixel_size_m,
+                    subtr_u,
+                    subtr_v,
+                    dx_px,
+                    dy_px,
+                    at_least,
+                )
+            });
             let maps = [
-                r.mean_u_px, r.mean_v_px, r.std_u_px, r.std_v_px, r.true_speed_mean, r.true_speed_std, r.true_sr_mean, r.true_sr_std, r.true_strain_mean,
+                r.mean_u_px,
+                r.mean_v_px,
+                r.std_u_px,
+                r.std_v_px,
+                r.true_speed_mean,
+                r.true_speed_std,
+                r.true_sr_mean,
+                r.true_sr_std,
+                r.true_strain_mean,
                 r.true_vort_mean,
             ]
             .into_iter()
@@ -197,7 +305,9 @@ fn batch_derived_stats<'py>(
     }
     if let (Ok(us), Ok(vs)) = (u_stack.extract::<PyReadonlyArray3<f32>>(), v_stack.extract::<PyReadonlyArray3<f32>>()) {
         run!(us, vs)
-    } else if let (Ok(us), Ok(vs)) = (u_stack.extract::<PyReadonlyArray3<f64>>(), v_stack.extract::<PyReadonlyArray3<f64>>()) {
+    } else if let (Ok(us), Ok(vs)) =
+        (u_stack.extract::<PyReadonlyArray3<f64>>(), v_stack.extract::<PyReadonlyArray3<f64>>())
+    {
         run!(us, vs)
     } else {
         Err(PyValueError::new_err("the velocity stacks must be C-contiguous float32 or float64 arrays of one type"))

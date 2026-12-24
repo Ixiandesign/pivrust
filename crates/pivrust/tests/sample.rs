@@ -12,7 +12,10 @@ fn rotation() -> VectorField {
 }
 
 fn circle(radius: f64, n: usize) -> Vec<(f64, f64)> {
-    (0..n).map(|k| 2.0 * PI * k as f64 / n as f64).map(|a| (100.0 + radius * a.cos(), 100.0 + radius * a.sin())).collect()
+    (0..n)
+        .map(|k| 2.0 * PI * k as f64 / n as f64)
+        .map(|a| (100.0 + radius * a.cos(), 100.0 + radius * a.sin()))
+        .collect()
 }
 
 #[test]

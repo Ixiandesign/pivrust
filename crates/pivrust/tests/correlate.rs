@@ -1,4 +1,4 @@
-use pivrust::correlate::{subpixel_peak, Correlation, Correlator, Plane, PhaseFilter, SubPixel};
+use pivrust::correlate::{subpixel_peak, Correlation, Correlator, PhaseFilter, Plane, SubPixel};
 use pivrust::synthetic::{flow, Scene};
 use pivrust::Image;
 
@@ -131,8 +131,10 @@ fn the_second_peak_is_the_other_motion_in_the_window() {
 #[test]
 fn the_phase_filter_ignores_a_fixed_bright_stripe() {
     // a strong stationary intensity gradient hides the motion from plain correlation
-    let (a, b) = Scene { width: 64, height: 64, density: 0.03, brightness: 0.1, ..Scene::clean() }.render(flow::uniform(4.0, 3.0));
-    let stained = |i: &Image| Image::from_fn(64, 64, |x, y| i.get(x, y) + 0.9 * (-((x as f32 - 32.0) / 6.0).powi(2)).exp());
+    let (a, b) = Scene { width: 64, height: 64, density: 0.03, brightness: 0.1, ..Scene::clean() }
+        .render(flow::uniform(4.0, 3.0));
+    let stained =
+        |i: &Image| Image::from_fn(64, 64, |x, y| i.get(x, y) + 0.9 * (-((x as f32 - 32.0) / 6.0).powi(2)).exp());
     let (a, b) = (window(&stained(&a), 16, 16, 32), window(&stained(&b), 16, 16, 32));
     let run = |filter| {
         let mut plane = Plane::new(32);

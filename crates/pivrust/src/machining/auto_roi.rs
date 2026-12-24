@@ -21,8 +21,11 @@ pub enum RoiError {
 /// A tool mask already cut to the grid (`tool_mask[:rows, :cols]`), possibly smaller than the grid.
 #[derive(Clone, Copy, Debug)]
 pub struct ToolMask<'a> {
+    /// `true` on the tool, row by row.
     pub data: &'a [bool],
+    /// Rows.
     pub rows: usize,
+    /// Columns.
     pub cols: usize,
 }
 
@@ -161,7 +164,7 @@ fn tool_tip_xy(xg: &[f64], yg: &[f64], sr: &[f64], rows: usize, cols: usize, too
             if v.is_nan() {
                 continue;
             }
-            if best.map_or(true, |b| v > sr[b]) {
+            if best.is_none_or(|b| v > sr[b]) {
                 best = Some(i);
             }
         }
@@ -176,7 +179,15 @@ fn tool_tip_xy(xg: &[f64], yg: &[f64], sr: &[f64], rows: usize, cols: usize, too
 /// encloses the primary shear zone.
 #[allow(clippy::too_many_arguments)]
 pub fn detect_psz_polygon(
-    xg: &[f64], yg: &[f64], sr: &[f64], valid_mask: &[bool], rows: usize, cols: usize, tool: Option<ToolMask>, h_m: Option<f64>, pixel_size_m: f64,
+    xg: &[f64],
+    yg: &[f64],
+    sr: &[f64],
+    valid_mask: &[bool],
+    rows: usize,
+    cols: usize,
+    tool: Option<ToolMask>,
+    h_m: Option<f64>,
+    pixel_size_m: f64,
 ) -> Result<[[f64; 2]; 4], RoiError> {
     let n_pix = rows * cols;
     assert!(xg.len() == n_pix && yg.len() == n_pix && sr.len() == n_pix && valid_mask.len() == n_pix);
@@ -195,7 +206,11 @@ pub fn detect_psz_polygon(
 
     let mut roi: Vec<bool> = (0..n_pix)
         .map(|i| {
-            valid[i] && xg[i] >= tip_x - search_w && xg[i] <= tip_x + 12.0 && yg[i] >= tip_y - search_h && yg[i] <= tip_y + (0.75 * h_px).max(25.0)
+            valid[i]
+                && xg[i] >= tip_x - search_w
+                && xg[i] <= tip_x + 12.0
+                && yg[i] >= tip_y - search_h
+                && yg[i] <= tip_y + (0.75 * h_px).max(25.0)
         })
         .collect();
     if roi.iter().filter(|&&r| r).count() < 16 {
@@ -288,7 +303,8 @@ pub fn detect_psz_polygon(
         u_maj = [-u_maj[0], -u_maj[1]];
     }
 
-    let (mut min_maj, mut max_maj, mut min_min, mut max_min) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    let (mut min_maj, mut max_maj, mut min_min, mut max_min) =
+        (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
     for k in 0..n {
         let p_maj = gemv_row(cx[k], cy[k], u_maj);
         let p_min = gemv_row(cx[k], cy[k], u_min);
@@ -318,7 +334,7 @@ fn syrk_dot(a: &[f64], b: &[f64]) -> f64 {
         let len = if left >= 2 * BLOCK {
             BLOCK
         } else if left > BLOCK {
-            (left + 1) / 2
+            left.div_ceil(2)
         } else {
             left
         };
@@ -393,8 +409,16 @@ fn median_of_indices(sorted: &[usize]) -> f64 {
 /// `polygon` is the PSZ polygon (`n x 2`, row-major), `valid` is `rows x cols`; `xg` and `yg` have the same shape.
 #[allow(clippy::too_many_arguments)]
 pub fn detect_rake_line(
-    xg: &[f64], yg: &[f64], valid: &[bool], rows: usize, cols: usize, polygon: &[[f64; 2]], tool: Option<ToolMask>, h_m: Option<f64>,
-    pixel_size_m: f64, n_streams: usize,
+    xg: &[f64],
+    yg: &[f64],
+    valid: &[bool],
+    rows: usize,
+    cols: usize,
+    polygon: &[[f64; 2]],
+    tool: Option<ToolMask>,
+    h_m: Option<f64>,
+    pixel_size_m: f64,
+    n_streams: usize,
 ) -> Result<(Vec<f64>, Vec<f64>), RoiError> {
     assert!(xg.len() == rows * cols && yg.len() == rows * cols && valid.len() == rows * cols);
     let x_axis: Vec<f64> = xg[..cols].to_vec();
@@ -405,13 +429,14 @@ pub fn detect_rake_line(
         Some(h) if h > 0.0 => h / pixel_size_m,
         _ => 40.0,
     };
-    let tool_rows_max = tool.and_then(|tm| (0..tm.rows).rev().find(|&r| tm.data[r * tm.cols..(r + 1) * tm.cols].iter().any(|&t| t)));
+    let tool_rows_max =
+        tool.and_then(|tm| (0..tm.rows).rev().find(|&r| tm.data[r * tm.cols..(r + 1) * tm.cols].iter().any(|&t| t)));
     let tip_y = match tool_rows_max {
         Some(r) => y_axis[r],
         None => polygon.iter().fold(f64::NEG_INFINITY, |m, p| m.max(p[1])),
     };
 
-    let target_x = (psz_x_min - 18.0).min(x_axis[(cols / 4).max(0)]);
+    let target_x = (psz_x_min - 18.0).min(x_axis[cols / 4]);
     let reference = target_x.max(x_axis[5.min(cols - 1)]);
     let mut col_start = 0usize;
     let mut best_distance = f64::INFINITY;
@@ -521,7 +546,8 @@ mod tests {
         assert_eq!(syrk_dot(&a, &a), block_sum(&a[..65], &a[..65]) + block_sum(&a[65..], &a[65..]));
         // 300 terms are cut 128 + 86 + 86
         let a: Vec<f64> = (0..300).map(|i| 0.1 * (i as f64 + 1.0)).collect();
-        let expected = block_sum(&a[..128], &a[..128]) + block_sum(&a[128..214], &a[128..214]) + block_sum(&a[214..], &a[214..]);
+        let expected =
+            block_sum(&a[..128], &a[..128]) + block_sum(&a[128..214], &a[128..214]) + block_sum(&a[214..], &a[214..]);
         assert_eq!(syrk_dot(&a, &a), expected);
     }
 
@@ -533,7 +559,7 @@ mod tests {
         let s = std::f64::consts::FRAC_1_SQRT_2;
         assert!((v[0][1].abs() - s).abs() < 1e-15 && (v[1][1].abs() - s).abs() < 1e-15);
         assert!((v[0][0] * v[0][1] + v[1][0] * v[1][1]).abs() < 1e-15); // orthogonal
-        // a diagonal matrix keeps the identity, swapped when the second diagonal is the smaller
+                                                                        // a diagonal matrix keeps the identity, swapped when the second diagonal is the smaller
         let (w, v) = eigh2(1.0, 0.0, 5.0);
         assert_eq!((w, v), ([1.0, 5.0], [[1.0, 0.0], [0.0, 1.0]]));
         let (w, v) = eigh2(5.0, 0.0, 1.0);
@@ -542,7 +568,8 @@ mod tests {
 
     #[test]
     fn eigh2_reconstructs_the_matrix() {
-        for &(a, b, c) in &[(3.0, 0.7, 1.0), (1.0, -2.0, 4.0), (-5.0, 3.0, -1.0), (1e-3, 1e-4, 2e-3), (4.0, 1e-20, 4.0)] {
+        for &(a, b, c) in &[(3.0, 0.7, 1.0), (1.0, -2.0, 4.0), (-5.0, 3.0, -1.0), (1e-3, 1e-4, 2e-3), (4.0, 1e-20, 4.0)]
+        {
             let (w, v) = eigh2(a, b, c);
             assert!(w[0] <= w[1]);
             let (rxx, rxy, ryy) = (
@@ -551,7 +578,10 @@ mod tests {
                 v[1][0] * w[0] * v[1][0] + v[1][1] * w[1] * v[1][1],
             );
             let scale = a.abs().max(c.abs());
-            assert!((rxx - a).abs() < 1e-14 * scale && (rxy - b).abs() < 1e-14 * scale && (ryy - c).abs() < 1e-14 * scale, "{a} {b} {c}");
+            assert!(
+                (rxx - a).abs() < 1e-14 * scale && (rxy - b).abs() < 1e-14 * scale && (ryy - c).abs() < 1e-14 * scale,
+                "{a} {b} {c}"
+            );
         }
     }
 
@@ -581,7 +611,8 @@ mod tests {
         let valid = vec![true; rows * cols];
         let polygon = detect_psz_polygon(&xg, &yg, &sr, &valid, rows, cols, None, None, 1e-6).unwrap();
         // the search window starts at the first peak pixel (22, 20) and reaches 12 columns to its right
-        let (xmin, xmax) = polygon.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p[0]), a.1.max(p[0])));
+        let (xmin, xmax) =
+            polygon.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p[0]), a.1.max(p[0])));
         assert!(xmin < 22.0 && xmax > 30.0, "{xmin} {xmax}");
         // and the rake stays left of it
         let (rx, ry) = detect_rake_line(&xg, &yg, &valid, rows, cols, &polygon, None, None, 1e-6, 12).unwrap();
@@ -594,6 +625,9 @@ mod tests {
     fn no_valid_pixel_is_an_error() {
         let (xg, yg, sr) = (vec![0.0; 4], vec![0.0; 4], vec![f64::NAN; 4]);
         let valid = vec![true; 4];
-        assert!(matches!(detect_psz_polygon(&xg, &yg, &sr, &valid, 2, 2, None, None, 1e-6), Err(RoiError::NoValidPixels(_))));
+        assert!(matches!(
+            detect_psz_polygon(&xg, &yg, &sr, &valid, 2, 2, None, None, 1e-6),
+            Err(RoiError::NoValidPixels(_))
+        ));
     }
 }

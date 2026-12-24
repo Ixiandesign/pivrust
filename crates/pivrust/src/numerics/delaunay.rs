@@ -60,7 +60,8 @@ impl Delaunay {
     /// triangles, whose boxes are almost entirely empty. A pixel grid is the intended set of queries.
     pub fn locate(&self, px: &[f64], py: &[f64]) -> Vec<usize> {
         let mut found = vec![OUTSIDE; px.len()];
-        let mut order: Vec<usize> = (0..px.len().min(py.len())).filter(|&i| px[i].is_finite() && py[i].is_finite()).collect();
+        let mut order: Vec<usize> =
+            (0..px.len().min(py.len())).filter(|&i| px[i].is_finite() && py[i].is_finite()).collect();
         order.sort_unstable_by(|&a, &b| py[a].total_cmp(&py[b]).then_with(|| px[a].total_cmp(&px[b])));
         let sorted: Vec<f64> = order.iter().map(|&i| px[i]).collect();
         // (y, first entry of the row, one past its last)
@@ -72,7 +73,9 @@ impl Delaunay {
             }
         }
         // slack around a triangle, far wider than the tolerance of the test below
-        let span = |v: &[f64]| v.iter().fold(f64::NEG_INFINITY, |a, &b| a.max(b)) - v.iter().fold(f64::INFINITY, |a, &b| a.min(b));
+        let span = |v: &[f64]| {
+            v.iter().fold(f64::NEG_INFINITY, |a, &b| a.max(b)) - v.iter().fold(f64::INFINITY, |a, &b| a.min(b))
+        };
         let pad = 1e-9 * span(&self.x).max(span(&self.y));
 
         for (t, corners) in self.triangles.iter().enumerate() {
@@ -88,7 +91,11 @@ impl Delaunay {
                         break;
                     }
                     let i = order[k];
-                    if found[i] == OUTSIDE && barycentric(&m, px[i], py[i]).iter().all(|&c| c >= -SIMPLEX_EPS && c <= 1.0 + SIMPLEX_EPS) {
+                    if found[i] == OUTSIDE
+                        && barycentric(&m, px[i], py[i])
+                            .iter()
+                            .all(|&c| (-SIMPLEX_EPS..=1.0 + SIMPLEX_EPS).contains(&c))
+                    {
                         found[i] = t;
                     }
                 }
@@ -148,7 +155,9 @@ fn x_extent(p: &[(f64, f64); 3], low: f64, high: f64) -> (f64, f64) {
 /// keeps few of the points, so such a set is refused and left to SciPy.
 fn is_flat(x: &[f64], y: &[f64]) -> bool {
     let farthest = |from: usize| -> usize {
-        (0..x.len()).max_by(|&a, &b| (x[a] - x[from]).hypot(y[a] - y[from]).total_cmp(&(x[b] - x[from]).hypot(y[b] - y[from]))).unwrap_or(from)
+        (0..x.len())
+            .max_by(|&a, &b| (x[a] - x[from]).hypot(y[a] - y[from]).total_cmp(&(x[b] - x[from]).hypot(y[b] - y[from])))
+            .unwrap_or(from)
     };
     let p = farthest(0);
     let q = farthest(p);
@@ -166,7 +175,12 @@ const HULL_ROUNDOFF: f64 = 32.0;
 /// that rounding puts a few ulp inside a straight hull edge (streamlines that all start in one image column) gets a
 /// sliver triangle under that edge; Qhull merges it, and the point is a hull vertex. Such triangles are removed from the
 /// hull inwards, which makes their third vertex a boundary vertex.
-fn without_boundary_slivers(x: &[f64], y: &[f64], triangles: &[usize], halfedges: &[usize]) -> (Vec<[usize; 3]>, Vec<[usize; 3]>) {
+fn without_boundary_slivers(
+    x: &[f64],
+    y: &[f64],
+    triangles: &[usize],
+    halfedges: &[usize],
+) -> (Vec<[usize; 3]>, Vec<[usize; 3]>) {
     let count = triangles.len() / 3;
     let max_abs = x.iter().chain(y).fold(0.0f64, |a, v| a.max(v.abs()));
     let tolerance = HULL_ROUNDOFF * f64::EPSILON * max_abs;
@@ -288,8 +302,10 @@ impl KdTree {
             return;
         }
         let mid = (lo + hi) / 2;
-        let coord = if depth % 2 == 0 { &self.x } else { &self.y };
-        order[lo..hi].select_nth_unstable_by(mid - lo, |&a, &b| coord[a].partial_cmp(&coord[b]).unwrap_or(std::cmp::Ordering::Equal));
+        let coord = if depth.is_multiple_of(2) { &self.x } else { &self.y };
+        order[lo..hi].select_nth_unstable_by(mid - lo, |&a, &b| {
+            coord[a].partial_cmp(&coord[b]).unwrap_or(std::cmp::Ordering::Equal)
+        });
         self.build(order, depth + 1, lo, mid);
         self.build(order, depth + 1, mid + 1, hi);
     }
@@ -312,7 +328,7 @@ impl KdTree {
         if d2 < best.0 || (d2 == best.0 && i < best.1) {
             *best = (d2, i);
         }
-        let diff = if depth % 2 == 0 { px - self.x[i] } else { py - self.y[i] };
+        let diff = if depth.is_multiple_of(2) { px - self.x[i] } else { py - self.y[i] };
         let (near, far) = if diff < 0.0 { ((lo, mid), (mid + 1, hi)) } else { ((mid + 1, hi), (lo, mid)) };
         self.search(depth + 1, near.0, near.1, px, py, best);
         if diff * diff <= best.0 {
@@ -406,7 +422,9 @@ mod tests {
         let mut inside = 0;
         for k in 0..px.len() {
             let first = (0..tri.triangles.len()).find(|&t| {
-                tri.transforms[t].is_some_and(|m| barycentric(&m, px[k], py[k]).iter().all(|&c| c >= -SIMPLEX_EPS && c <= 1.0 + SIMPLEX_EPS))
+                tri.transforms[t].is_some_and(|m| {
+                    barycentric(&m, px[k], py[k]).iter().all(|&c| (-SIMPLEX_EPS..=1.0 + SIMPLEX_EPS).contains(&c))
+                })
             });
             assert_eq!(found[k], first.unwrap_or(OUTSIDE), "{} {}", px[k], py[k]);
             if found[k] != OUTSIDE {

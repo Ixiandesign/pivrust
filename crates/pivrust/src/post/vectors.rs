@@ -63,13 +63,14 @@ fn solve_holes(field: &[f64], rows: usize, cols: usize, method: i64) -> Result<O
                 if position[second] != usize::MAX {
                     row.push((position[second], -1.0));
                 } else {
-                    right_side += -(-1.0 * field[second]);
+                    right_side += field[second];
                 }
                 equations.push((row, right_side));
             }
         }
         _ => {
-            let nodes: BTreeSet<usize> = unknown.iter().copied().chain(pairs.iter().map(|&(_, neighbour)| neighbour)).collect();
+            let nodes: BTreeSet<usize> =
+                unknown.iter().copied().chain(pairs.iter().map(|&(_, neighbour)| neighbour)).collect();
             for &node in &nodes {
                 let (r, c) = (node / cols, node % cols);
                 let mut coefficients: BTreeMap<usize, f64> = BTreeMap::new();
@@ -220,10 +221,17 @@ fn std_f32(valid: &[f32], mean: f32) -> f32 {
 
 /// `PIVlab_postproc(u, v, [], [], [], 1, std_limit, 1, 3)`: the normalised median test of Westerweel and Scarano on 5 x 5
 /// neighbourhoods, then everything beyond `std_limit` standard deviations of the mean. Single precision fields.
-pub fn validate_vectors(u: &[f32], v: &[f32], rows: usize, cols: usize, std_limit: f32) -> Result<(Vec<f32>, Vec<f32>), String> {
+pub fn validate_vectors(
+    u: &[f32],
+    v: &[f32],
+    rows: usize,
+    cols: usize,
+    std_limit: f32,
+) -> Result<(Vec<f32>, Vec<f32>), String> {
     assert_eq!(u.len(), rows * cols);
     assert_eq!(v.len(), rows * cols);
-    let missing = [u.iter().map(|x| x.is_nan()).collect::<Vec<bool>>(), v.iter().map(|x| x.is_nan()).collect::<Vec<bool>>()];
+    let missing =
+        [u.iter().map(|x| x.is_nan()).collect::<Vec<bool>>(), v.iter().map(|x| x.is_nan()).collect::<Vec<bool>>()];
     if missing[0].iter().all(|&m| m) || missing[1].iter().all(|&m| m) {
         return Ok((vec![f32::NAN; rows * cols], vec![f32::NAN; rows * cols]));
     }
@@ -237,7 +245,8 @@ pub fn validate_vectors(u: &[f32], v: &[f32], rows: usize, cols: usize, std_limi
         fluctuation.iter().zip(&usual).map(|(&f, &w)| (f / (w + NOISE_LEVEL_PX)).abs()).collect()
     };
     let (du, dv) = (distance(&filled[0]), distance(&filled[1]));
-    let stray: Vec<bool> = du.iter().zip(&dv).map(|(&a, &b)| (a as f64).hypot(b as f64) as f32 > MEDIAN_LIMIT).collect();
+    let stray: Vec<bool> =
+        du.iter().zip(&dv).map(|(&a, &b)| (a as f64).hypot(b as f64) as f32 > MEDIAN_LIMIT).collect();
 
     let mut results: Vec<Vec<f32>> = Vec::new();
     for (component, miss) in filled.iter().zip(&missing) {
@@ -400,7 +409,7 @@ mod tests {
         let (ou, ov) = validate_vectors(&u, &v, rows, cols, 6.0).unwrap();
         assert!(ou[24].is_nan() && ov[24].is_nan());
         assert_eq!(ou.iter().filter(|x| x.is_nan()).count(), 1);
-        let (nu, nv) = validate_vectors(&vec![f32::NAN; 9], &vec![1.0; 9], 3, 3, 6.0).unwrap();
+        let (nu, nv) = validate_vectors(&[f32::NAN; 9], &[1.0; 9], 3, 3, 6.0).unwrap();
         assert!(nu.iter().chain(&nv).all(|x| x.is_nan()));
     }
 }

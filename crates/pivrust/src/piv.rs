@@ -147,7 +147,8 @@ impl Settings {
                 return Err(Error::setting("passes", message));
             }
             if pass.window > roi.width.min(roi.height) {
-                let message = format!("window {} is larger than the {} x {} region", pass.window, roi.width, roi.height);
+                let message =
+                    format!("window {} is larger than the {} x {} region", pass.window, roi.width, roi.height);
                 return Err(Error::setting("passes", message));
             }
         }
@@ -214,7 +215,8 @@ struct Grid {
 
 impl Grid {
     fn new(pass: Pass, roi: Roi, mask: Option<&Mask>, max_masked: f64) -> Self {
-        let starts = |from: usize, length: usize| (from..=from + length - pass.window).step_by(pass.step).collect::<Vec<_>>();
+        let starts =
+            |from: usize, length: usize| (from..=from + length - pass.window).step_by(pass.step).collect::<Vec<_>>();
         let (left, top) = (starts(roi.x, roi.width), starts(roi.y, roi.height));
         let closed = top
             .iter()
@@ -222,7 +224,8 @@ impl Grid {
             .map(|(x, y)| {
                 mask.is_some_and(|m| {
                     let rows = y..y + pass.window;
-                    let hidden: usize = rows.map(|r| m.data()[r * m.width() + x..][..pass.window].iter().filter(|v| **v).count()).sum();
+                    let hidden: usize =
+                        rows.map(|r| m.data()[r * m.width() + x..][..pass.window].iter().filter(|v| **v).count()).sum();
                     let middle = [(0, 0), (1, 0), (0, 1), (1, 1)];
                     let half = pass.window / 2 - 1;
                     (hidden > 0 && hidden as f64 >= max_masked * (pass.window * pass.window) as f64)
@@ -291,7 +294,11 @@ fn damp(values: &[f64], columns: usize, pass: Pass) -> Vec<f64> {
 /// Grid points on each side that the damping uses.
 fn damping_reach(pass: Pass) -> usize {
     // windows that overlap less than half do not feed each other's scatter
-    if pass.window < 2 * pass.step { 0 } else { ((pass.window as f64 / pass.step as f64 / 2.0).round() as usize).max(2) }
+    if pass.window < 2 * pass.step {
+        0
+    } else {
+        ((pass.window as f64 / pass.step as f64 / 2.0).round() as usize).max(2)
+    }
 }
 
 /// Weight at distance `i` of a parabola fitted to `2 m + 1` points and read at the middle (Savitzky and Golay 1964).
@@ -319,7 +326,11 @@ fn growth(pass: Pass, weighting: Weighting, rounds: usize) -> f64 {
         .map(|k| {
             let wave = std::f64::consts::PI * k as f64 / N as f64;
             let middle = (window - 1) as f64 / 2.0;
-            let seen = weight.iter().enumerate().map(|(x, w)| w * (wave * (x as f64 - middle) / step as f64).cos()).sum::<f64>();
+            let seen = weight
+                .iter()
+                .enumerate()
+                .map(|(x, w)| w * (wave * (x as f64 - middle) / step as f64).cos())
+                .sum::<f64>();
             let damped = (1..=reach).map(|i| 2.0 * parabola_weight(reach, i) * (wave * i as f64).cos()).sum::<f64>();
             let shared = |lag: usize| weight.iter().zip(&weight[lag * step..]).map(|(p, q)| p * q).sum::<f64>();
             let power = (1..=(window - 1) / step).map(|lag| 2.0 * shared(lag) * (wave * lag as f64).cos()).sum::<f64>();
@@ -432,7 +443,9 @@ impl Bench {
                 if x >= 0 && x + size <= w {
                     line.copy_from_slice(&from[(r + x) as usize..(r + x + size) as usize]);
                 } else {
-                    line.iter_mut().enumerate().for_each(|(c, v)| *v = from[(r + (x + c as i64).clamp(0, w - 1)) as usize]);
+                    line.iter_mut()
+                        .enumerate()
+                        .for_each(|(c, v)| *v = from[(r + (x + c as i64).clamp(0, w - 1)) as usize]);
                 }
             }
         };
@@ -511,7 +524,11 @@ fn run<'a>(pairs: usize, load: &Load<'a>, mask: Option<&Mask>, settings: &Settin
                     },
                 );
             }
-            planes.par_iter_mut().enumerate().map(|(at, plane)| find(plane, &grid, &shift, settings, number, at)).collect()
+            planes
+                .par_iter_mut()
+                .enumerate()
+                .map(|(at, plane)| find(plane, &grid, &shift, settings, number, at))
+                .collect()
         };
         let (mut field, alternatives) = assemble(&grid, &shift, &peaks);
         let checks = if number + 1 == count { settings.checks } else { Checks::default() };
@@ -519,7 +536,11 @@ fn run<'a>(pairs: usize, load: &Load<'a>, mask: Option<&Mask>, settings: &Settin
         let next = Predictor::new(&grid, &field);
         if number + 1 == count && settings.uncertainty {
             // match the images with the final vectors once more, then see how well they agree
-            let kind = if settings.interpolation == Interpolation::None { Interpolation::Sinc } else { settings.interpolation };
+            let kind = if settings.interpolation == Interpolation::None {
+                Interpolation::Sinc
+            } else {
+                settings.interpolation
+            };
             let shift = Shift::new(Some(&next), &grid, width, height, kind);
             let mut statistics = vec![Statistics::default(); grid.len()];
             for k in 0..pairs {
@@ -543,7 +564,14 @@ fn run<'a>(pairs: usize, load: &Load<'a>, mask: Option<&Mask>, settings: &Settin
 }
 
 /// The peaks of all windows of one pair.
-fn single(frames: &Frames, grid: &Grid, mask: Option<&Mask>, shift: &Shift, settings: &Settings, number: usize) -> Vec<Option<Peak>> {
+fn single(
+    frames: &Frames,
+    grid: &Grid,
+    mask: Option<&Mask>,
+    shift: &Shift,
+    settings: &Settings,
+    number: usize,
+) -> Vec<Option<Peak>> {
     (0..grid.len())
         .into_par_iter()
         .map_init(
@@ -559,7 +587,13 @@ fn single(frames: &Frames, grid: &Grid, mask: Option<&Mask>, shift: &Shift, sett
         .collect()
 }
 
-fn add_statistics(statistics: &mut [Statistics], frames: &Frames, grid: &Grid, mask: Option<&Mask>, settings: &Settings) {
+fn add_statistics(
+    statistics: &mut [Statistics],
+    frames: &Frames,
+    grid: &Grid,
+    mask: Option<&Mask>,
+    settings: &Settings,
+) {
     let window = grid.pass.window;
     let weights = (settings.weighting == Weighting::Gaussian).then(|| gaussian_weights(window));
     statistics.par_iter_mut().enumerate().for_each_init(
@@ -584,7 +618,15 @@ fn gaussian_weights(window: usize) -> Vec<f32> {
 }
 
 /// Correlate window `at` into `bench.plane`.
-fn correlate(bench: &mut Bench, frames: &Frames, grid: &Grid, mask: Option<&Mask>, shift: &Shift, settings: &Settings, at: usize) {
+fn correlate(
+    bench: &mut Bench,
+    frames: &Frames,
+    grid: &Grid,
+    mask: Option<&Mask>,
+    shift: &Shift,
+    settings: &Settings,
+    at: usize,
+) {
     let window = grid.pass.window;
     let place = (grid.left[at % grid.left.len()] as i64, grid.top[at / grid.left.len()] as i64);
     let move_by = if shift.dense.is_some() { (0, 0) } else { (shift.u[at] as i64, shift.v[at] as i64) };

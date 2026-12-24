@@ -1,4 +1,4 @@
-//! Dense matrix products on strided views: the AVX2 kernel of [`crate::numerics::kernel`] for the solver's small matrices,
+//! Dense matrix products on strided views: the AVX2 kernel of `numerics::kernel` for the solver's small matrices,
 //! `matrixmultiply` otherwise.
 //!
 //! The views make transposes and sub-blocks free: a block of a larger row-major matrix is `MatRef::new(data, ld).block(..)`
@@ -41,7 +41,10 @@ impl<'a> MatRef<'a> {
         }
         let last = self.origin as isize + (self.rows as isize - 1) * self.rs + (self.cols as isize - 1) * self.cs;
         let first = self.origin as isize;
-        assert!(first >= 0 && last >= 0 && (first.max(last) as usize) < self.data.len(), "matrix view outside its data");
+        assert!(
+            first >= 0 && last >= 0 && (first.max(last) as usize) < self.data.len(),
+            "matrix view outside its data"
+        );
         assert!(first.min(last) >= 0, "matrix view starts before its data");
     }
 
@@ -106,7 +109,20 @@ pub fn gemm(alpha: f64, a: MatRef, b: MatRef, beta: f64, out: &mut [f64], ld: us
         // SAFETY: the features are present; both views were bounds-checked on construction, `out` was checked above
         // and cannot overlap them, being borrowed mutably.
         unsafe {
-            crate::numerics::kernel::product(m, k, n, a.ptr(), a.rs, a.cs, b.ptr(), b.rs, b.cs, out.as_mut_ptr(), ld, beta == 1.0);
+            crate::numerics::kernel::product(
+                m,
+                k,
+                n,
+                a.ptr(),
+                a.rs,
+                a.cs,
+                b.ptr(),
+                b.rs,
+                b.cs,
+                out.as_mut_ptr(),
+                ld,
+                beta == 1.0,
+            );
         }
         return;
     }
@@ -149,7 +165,8 @@ mod tests {
     /// and FMA, `gemm` is `matrixmultiply` itself.)
     #[test]
     fn small_products_round_like_matrixmultiply() {
-        let value = |i: usize| ((i * 2_654_435_761 % 1_000_003) as f64 / 500_001.5 - 1.0) * (1.0 + (i % 7) as f64 * 0.1);
+        let value =
+            |i: usize| ((i * 2_654_435_761 % 1_000_003) as f64 / 500_001.5 - 1.0) * (1.0 + (i % 7) as f64 * 0.1);
         let data: Vec<f64> = (0..2 * 256 * 256).map(value).collect();
         let (left, right) = data.split_at(256 * 256);
         let sizes = [(1, 1, 1), (5, 7, 3), (6, 8, 8), (16, 16, 16), (67, 31, 129), (128, 128, 128), (256, 256, 256)];
@@ -163,7 +180,22 @@ mod tests {
                 let mut want = start;
                 // SAFETY: both views lie inside their data and `want` holds m x n elements.
                 unsafe {
-                    dgemm(m, k, n, 1.0, a.ptr(), a.rs, a.cs, b.ptr(), b.rs, b.cs, beta, want.as_mut_ptr(), n as isize, 1);
+                    dgemm(
+                        m,
+                        k,
+                        n,
+                        1.0,
+                        a.ptr(),
+                        a.rs,
+                        a.cs,
+                        b.ptr(),
+                        b.rs,
+                        b.cs,
+                        beta,
+                        want.as_mut_ptr(),
+                        n as isize,
+                        1,
+                    );
                 }
                 let differ = got.iter().zip(&want).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
                 assert_eq!(differ, 0, "{m} x {k} x {n}, transposed {ta}/{tb}, beta {beta}");

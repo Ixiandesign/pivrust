@@ -19,12 +19,15 @@ pub struct Limits {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct Checks {
     /// Normalised median test (Westerweel and Scarano 2005): how many times the usual scatter among its neighbours a
-    /// vector may lie from their median. 2 is their recommendation. `None` turns the test off.
+    /// vector may lie from their median. `None` turns the test off.
+    ///
+    /// They recommend 2, with an allowed scatter of 0.1 px. That rejects many good vectors where the velocity has a
+    /// maximum or minimum within a few grid points, so the defaults are 2.5 and 0.2 px. The validation report compares both.
     ///
     /// One change to the published test: at edges and beside gaps, where the neighbours lie on one side only, the local
     /// gradient is removed first. Otherwise any strong gradient would fail there.
     pub median_threshold: Option<f64>,
-    /// Scatter that is always allowed, in the units of the field. 0.1 px is their recommendation.
+    /// Scatter that is always allowed, in the units of the field.
     pub median_noise: f64,
     /// Neighbours up to this many grid points away count.
     pub median_radius: usize,
@@ -41,8 +44,8 @@ pub struct Checks {
 impl Default for Checks {
     fn default() -> Self {
         Self {
-            median_threshold: Some(2.0),
-            median_noise: 0.1,
+            median_threshold: Some(2.5),
+            median_noise: 0.2,
             median_radius: 1,
             deviation: None,
             limits: None,

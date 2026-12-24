@@ -1,6 +1,7 @@
 use pivrust::correlate::Correlation;
 use pivrust::piv::{analyze, analyze_ensemble, Interpolation, Pass, Settings, Weighting};
 use pivrust::synthetic::{flow, Scene};
+use pivrust::validate::Checks;
 use pivrust::{Error, Image, Mask, Roi, Status, VectorField};
 
 /// Mean and RMS of the error of measured vectors that lie at least `margin` px inside the image.
@@ -249,4 +250,24 @@ fn vectors_at_the_border_are_nearly_as_good_as_inside() {
     }
     let rms = |e: &[f64]| (e.iter().map(|v| v * v).sum::<f64>() / e.len() as f64).sqrt();
     assert!(rms(&edge) < 2.5 * rms(&inner), "border {:.4}, inside {:.4}", rms(&edge), rms(&inner));
+}
+
+#[test]
+fn the_checks_leave_good_vectors_alone() {
+    // 16 vectors per wavelength: the published setting of the median test, 2 with 0.1 px, rejects every fifth good vector
+    let flow = flow::taylor_green(3.0, 256.0);
+    let (mut good, mut lost) = (0, 0);
+    for seed in 0..4 {
+        let (a, b) = Scene { width: 256, height: 256, noise: 0.02, seed, ..Scene::default() }.render(flow);
+        let kept = analyze(&a, &b, None, &Settings::default()).unwrap();
+        let all = analyze(&a, &b, None, &Settings { checks: Checks::none(), ..Settings::default() }).unwrap();
+        for k in 0..all.len() {
+            let (u, v) = flow(all.x[k % all.columns()], all.y[k / all.columns()]);
+            if (all.u[k] - u).abs().max((all.v[k] - v).abs()) < 0.5 {
+                good += 1;
+                lost += usize::from(!kept.status[k].is_measured());
+            }
+        }
+    }
+    assert!(good > 800 && lost * 50 < good, "{lost} of {good} good vectors rejected");
 }

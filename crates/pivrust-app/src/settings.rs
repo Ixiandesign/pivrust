@@ -497,8 +497,8 @@ fn checks(ui: &mut Ui, session: &mut Session) {
             ui.weak("Median test, deviations and velocity limits also apply to optical flow.");
         }
         let hint = "Normalised median test: how many times the usual scatter a vector may differ from its neighbours. \
-                    2 is usual.";
-        optional(ui, "Median test", hint, &mut checks.median_threshold, 2.0, Range(0.1, 20.0, 0.02, ""));
+                    2 to 3 is usual.";
+        optional(ui, "Median test", hint, &mut checks.median_threshold, 2.5, Range(0.1, 20.0, 0.02, ""));
         if checks.median_threshold.is_some() {
             row(ui, "    Always allowed", "Scatter that never counts as wrong", |ui| {
                 let drag = DragValue::new(&mut checks.median_noise).range(0.0..=10.0).speed(0.005);

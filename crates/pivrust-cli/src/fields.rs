@@ -76,7 +76,7 @@ pub struct Clean {
     #[arg(long, value_name = "THRESHOLD")]
     median: Option<f64>,
     /// Scatter that the median test always allows, in units of the field
-    #[arg(long, value_name = "NOISE", requires = "median", default_value_t = 0.1)]
+    #[arg(long, value_name = "NOISE", requires = "median", default_value_t = Checks::default().median_noise)]
     noise: f64,
     /// Reject vectors further than this many standard deviations from the mean
     #[arg(long, value_name = "DEVIATIONS")]

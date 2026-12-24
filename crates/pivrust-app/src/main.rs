@@ -9,10 +9,13 @@ mod theme;
 mod trial;
 mod view;
 
+/// The smallest size of the window, in points.
+const SMALLEST: [f32; 2] = [980.0, 620.0];
+
 fn main() -> eframe::Result {
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).expect("the icon is a PNG");
     let window =
-        eframe::egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([980.0, 620.0]);
+        eframe::egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size(SMALLEST);
     let options =
         eframe::NativeOptions { viewport: window.with_title("PIVRust").with_icon(icon), ..Default::default() };
     // images and settings files can be given on the command line, as when they are opened with the program

@@ -175,7 +175,7 @@ impl App {
                 self.layers(ui);
             });
         } else {
-            ui.horizontal(|ui| self.tool_buttons(ui));
+            ui.horizontal_wrapped(|ui| self.tool_buttons(ui));
             ui.horizontal(|ui| self.layers(ui));
         }
     }
@@ -306,7 +306,11 @@ mod tests {
     type Window = Harness<'static, Option<App>>;
 
     fn window(theme: Theme) -> Window {
-        let mut window = Harness::builder().with_size(vec2(1360.0, 860.0)).with_theme(theme).wgpu().build_ui_state(
+        window_of(theme, vec2(1360.0, 860.0))
+    }
+
+    fn window_of(theme: Theme, size: egui::Vec2) -> Window {
+        let mut window = Harness::builder().with_size(size).with_theme(theme).wgpu().build_ui_state(
             |ui, app: &mut Option<App>| {
                 let ctx = ui.ctx().clone();
                 app.get_or_insert_with(|| App::new(&ctx)).show(ui);
@@ -457,6 +461,21 @@ mod tests {
         wait(&mut window);
         press(&mut window, "Replace them");
         assert_ne!(std::fs::read_to_string(target.join("mean.csv")).unwrap(), "mine");
+    }
+
+    #[test]
+    fn every_tool_can_be_reached_in_the_smallest_window() {
+        let mut window = window_of(Theme::Light, crate::SMALLEST.into());
+        press(&mut window, "Try an example");
+        press(&mut window, "Analyse all");
+        let results = window.get_by_label("Display").rect().left();
+        for (tool, _, name, _) in Tool::ALL {
+            let button = window.get_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.ends_with(name)));
+            assert!(button.rect().right() < results, "{name} lies under the results");
+            button.click();
+            window.run_steps(3);
+            assert!(app(&mut window).view.tool == tool, "{name} cannot be chosen");
+        }
     }
 
     #[test]

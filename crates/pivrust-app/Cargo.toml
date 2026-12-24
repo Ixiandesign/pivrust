@@ -46,8 +46,12 @@ binaries-dir = "../../target/release"
 out-dir = "../../target/installer"
 
 [[package.metadata.packager.resources]]
-src = "THIRD-PARTY.html"
-target = "licences/THIRD-PARTY.html"
+src = "THIRD-PARTY-app.html"
+target = "licences/THIRD-PARTY-app.html"
+
+[[package.metadata.packager.resources]]
+src = "THIRD-PARTY-cli.html"
+target = "licences/THIRD-PARTY-command-line.html"
 
 [[package.metadata.packager.resources]]
 src = "../pivrust/NOTICE"

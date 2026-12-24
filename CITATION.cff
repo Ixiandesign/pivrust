@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below, and the papers behind the methods you used (docs/methods.md).
+title: "PIVRust: particle image velocimetry in Rust"
+type: software
+authors:
+  - family-names: Mahoney
+    given-names: Kaden
+version: 0.1.0
+license:
+  - MIT
+  - Apache-2.0
+repository-code: https://github.com/Ixiandesign/pivrust
+keywords:
+  - particle image velocimetry
+  - PIV
+  - fluid mechanics
+  - optical flow
+  - Rust

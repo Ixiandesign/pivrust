@@ -288,7 +288,7 @@ fn minfunc<'py>(
     if let Some(error) = failure {
         return Err(error);
     }
-    let result = result.map_err(|e| PyErr::new::<pyo3::exceptions::PyFloatingPointError, _>(e))?;
+    let result = result.map_err(PyErr::new::<pyo3::exceptions::PyFloatingPointError, _>)?;
     Ok((
         PyArray1::from_vec(py, result.x),
         result.f,
@@ -312,7 +312,7 @@ fn planes_to_array<'py>(
             out[2 * p + k] = planes[k][p];
         }
     }
-    Ok(PyArray1::from_vec(py, out).reshape([rows, cols, 2])?)
+    PyArray1::from_vec(py, out).reshape([rows, cols, 2])
 }
 
 /// `BayesPyd_sub.m`: one patch, coarse to fine. Returns velocity (`n x n x 2`, rows first), alpha, iterations and

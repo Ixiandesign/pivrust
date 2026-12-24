@@ -10,7 +10,7 @@ The page is written by a program. To repeat everything, get the repository and r
 cargo run --release -p pivrust-validation
 ```
 
-It downloads the images once, checks them against checksums, runs for a few minutes and writes this page anew. Synthetic
+It downloads the images once (290 MB), checks them against checksums, runs for a few minutes and writes this page anew. Synthetic
 images come from fixed random numbers, so everybody gets the same results.
 
 ## In short

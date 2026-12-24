@@ -1,5 +1,6 @@
 # Builds the installers and the command line. A tag such as v0.1.0 also puts them into a draft release, which a person
-# checks and publishes. Started by hand, it only keeps the files with the run.
+# checks and publishes. Started by hand, it only keeps the files with the run. macOS is not built: programs without a
+# paid Apple signature do not open there, so people compile it with `cargo install pivrust-app`.
 name: Release
 
 on:
@@ -7,8 +8,8 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      all:
-        description: Also build for Linux and macOS
+      linux:
+        description: Also build for Linux
         type: boolean
         default: false
 
@@ -26,10 +27,10 @@ jobs:
     steps:
       - id: pick
         env:
-          ALL: ${{ github.event_name == 'push' || inputs.all }}
+          LINUX: ${{ github.event_name == 'push' || inputs.linux }}
         run: |
-          if [ "$ALL" = true ]; then
-            echo 'list=["windows-latest","ubuntu-22.04","macos-latest"]' >> "$GITHUB_OUTPUT"
+          if [ "$LINUX" = true ]; then
+            echo 'list=["windows-latest","ubuntu-22.04"]' >> "$GITHUB_OUTPUT"
           else
             echo 'list=["windows-latest"]' >> "$GITHUB_OUTPUT"
           fi
@@ -57,14 +58,14 @@ jobs:
           case "$RUNNER_OS" in
             Windows) formats=nsis ;;
             Linux) formats=deb,appimage ;;
-            macOS) formats=dmg ;;
           esac
           cargo packager --release -p pivrust-app --formats "$formats"
       - name: Command line
         run: |
           mkdir -p command-line
           cp target/release/pivrust$([ "$RUNNER_OS" = Windows ] && echo .exe) LICENSE-MIT LICENSE-APACHE command-line/
-          cp crates/pivrust-app/THIRD-PARTY.html crates/pivrust-cli/README.md command-line/
+          cp crates/pivrust-app/THIRD-PARTY.html crates/pivrust-cli/README.md crates/pivrust/NOTICE command-line/
+          cp -r crates/pivrust/licenses command-line/
           name="pivrust-$(echo "$RUNNER_OS-$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')"
           if [ "$RUNNER_OS" = Windows ]; then 7z a "target/installer/$name.zip" ./command-line/*
           else tar -czf "target/installer/$name.tar.gz" -C command-line .; fi
@@ -89,7 +90,6 @@ jobs:
             target/installer/*.exe
             target/installer/*.deb
             target/installer/*.AppImage
-            target/installer/*.dmg
             target/installer/*.zip
             target/installer/*.tar.gz
             target/installer/*.png

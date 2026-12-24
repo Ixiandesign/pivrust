@@ -10,7 +10,7 @@ The page is written by a program. To repeat everything, get the repository and r
 cargo run --release -p pivrust-validation
 ```
 
-It downloads the images once, checks them against checksums, runs for a few minutes and writes this page anew. Synthetic
+It downloads the images once (290 MB), checks them against checksums, runs for a few minutes and writes this page anew. Synthetic
 images come from fixed random numbers, so everybody gets the same results.
 
 ## In short
@@ -116,7 +116,7 @@ The cut-off in px, and in brackets the scatter in px averaged over all wavelengt
 | PIVlab, 16 px windows, every 8 px | 54 (0.18) | 53 (0.25) | 61 (0.41) |
 | OpenPIV, 16 px windows, every 8 px | 57 (0.17) | 57 (0.22) | 69 (0.39) |
 
-Smaller windows and Gaussian weights resolve more, but scatter more when many particles are lost. Uniform windows show waves a little shorter than themselves **upside down** (below 0 in the chart), as an average over one to two waves does; Gaussian weights do not. If you expect structures smaller than the window, use Gaussian weights or smaller windows. In a fourth block the particle images are 0.6 px wide. There displacements lock to whole pixels: waves of 110 px with an amplitude of 1.6 px come out 1.19 times as high. No program can mend that afterwards.
+Smaller windows and Gaussian weights resolve more, but scatter more when many particles are lost. Uniform windows show waves a little shorter than themselves **upside down** (below 0 in the chart), as an average over one to two waves does; Gaussian weights do not. If you expect structures smaller than the window, use Gaussian weights or smaller windows. In a fourth block the particle images are 0.6 px wide. There displacements lock to whole pixels: waves of 110 px with an amplitude of 1.6 px come out 1.19 times as high. Blurring the images softens this at best; record larger particle images.
 
 ## Standard images
 

@@ -237,7 +237,7 @@ pub fn case_a4(store: &Store) -> Outcome {
                  to two waves does; Gaussian weights do not. If you expect structures smaller than the window, use Gaussian weights or \
                  smaller windows. In a fourth block the \
                  particle images are 0.6 px wide. There displacements lock to whole pixels: waves of 110 px with an amplitude of \
-                 1.6 px come out {locked:.2} times as high. No program can mend that afterwards."
+                 1.6 px come out {locked:.2} times as high. Blurring the images softens this at best; record larger particle images."
             )),
         ],
         checks: vec![

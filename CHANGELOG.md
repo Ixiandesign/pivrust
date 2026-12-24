@@ -1,0 +1,26 @@
+# Changes
+
+The library, the command line and the app share one version number and follow
+[semantic versioning](https://semver.org). Before 1.0, a new minor version may change interfaces.
+
+## 0.1.0 - not yet released
+
+First release: a library, a command line and an app for two-dimensional PIV.
+
+- Multi-pass and ensemble correlation with symmetric window deformation; circular, padded, repeated and robust phase
+  correlation
+- Wavelet optical flow
+- Image preparation, masks, regions, views from an angle made flat
+- Checks for wrong vectors, gap filling and smoothing
+- Uncertainty of each vector from the correlation statistics
+- Vorticity, strain, swirl, mean flow, Reynolds stresses, profiles, circulation, streamlines
+- CSV, NumPy, MATLAB, VTK, NetCDF, Tecplot, JSON, SVG and PNG files
+- Settings suggested from the images, and one settings file for all three programs
+- Analysis of shear zones and slip lines in metal cutting
+- Validation on open images, next to PIVlab and OpenPIV
+
+Known limits:
+
+- One camera only: no stereo PIV, no volumes, no particle tracking.
+- Claimed uncertainties cover the random error and are too small on real photographs; see `docs/validation.md`.
+- The Windows installer is not signed. There are no ready-made programs for macOS.

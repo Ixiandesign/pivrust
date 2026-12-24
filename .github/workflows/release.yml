@@ -8,10 +8,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      linux:
-        description: Also build for Linux
-        type: boolean
-        default: false
+      systems:
+        description: Build for
+        type: choice
+        options: [windows, linux, both]
 
 permissions:
   contents: read
@@ -27,13 +27,14 @@ jobs:
     steps:
       - id: pick
         env:
-          LINUX: ${{ github.event_name == 'push' || inputs.linux }}
+          SYSTEMS: ${{ inputs.systems || 'both' }}
         run: |
-          if [ "$LINUX" = true ]; then
-            echo 'list=["windows-latest","ubuntu-22.04"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'list=["windows-latest"]' >> "$GITHUB_OUTPUT"
-          fi
+          case "$SYSTEMS" in
+            windows) list='["windows-latest"]' ;;
+            linux) list='["ubuntu-22.04"]' ;;
+            *) list='["windows-latest","ubuntu-22.04"]' ;;
+          esac
+          echo "list=$list" >> "$GITHUB_OUTPUT"
 
   build:
     needs: systems
@@ -56,6 +57,14 @@ jobs:
           for program in app cli; do
             cargo about generate -m "crates/pivrust-$program/Cargo.toml" -c about.toml -o "crates/pivrust-app/THIRD-PARTY-$program.html" about.hbs
           done
+      # The packager would fetch this file itself, but only its owner could run it then, and the AppImage tool refuses that.
+      - name: Start script of the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          tools="$HOME/.cache/.cargo-packager/AppImage"
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/AppRun-x86_64" https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$tools/AppRun-x86_64"
       - name: Installer
         run: |
           case "$RUNNER_OS" in
@@ -87,6 +96,18 @@ jobs:
           $run = Start-Process $place.FullName -PassThru
           if (-not $run.WaitForExit(120000)) { $run.Kill(); throw "the program did not finish its trial" }
           if (-not (Test-Path $env:PIVRUST_TRIAL)) { throw "the program made no picture" }
+      - name: Install and try it
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-vulkan-drivers ./target/installer/*.deb
+          pivrust --version
+          for program in pivrust-app ./target/installer/*.AppImage; do
+            chmod +x "$program" 2>/dev/null || true
+            picture="$PWD/target/installer/window-$(basename "$program").png"
+            APPIMAGE_EXTRACT_AND_RUN=1 PIVRUST_TRIAL="$picture" timeout 180 xvfb-run -a "$program"
+            test -s "$picture"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}

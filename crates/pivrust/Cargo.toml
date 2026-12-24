@@ -11,7 +11,7 @@ keywords = ["piv", "velocimetry", "fluid", "optical-flow", "correlation"]
 categories = ["science", "computer-vision"]
 
 # the reference data is large, and these tests need it
-exclude = ["tests/data", "tests/wofv_matrices.rs"]
+exclude = ["tests/data", "tests/wofv_matlab.rs", "tests/wofv_matrices.rs"]
 
 [lints]
 workspace = true

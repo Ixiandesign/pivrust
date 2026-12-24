@@ -17,7 +17,8 @@ license = "MIT OR Apache-2.0"
 authors = ["Kaden Mahoney"]
 repository = "https://github.com/Ixiandesign/pivrust"
 
-# Rust neither reorders nor fuses floating point operations on its own, so results do not depend on the optimisation level.
+# Rust neither reorders nor fuses floating point operations on its own. Only the last digit of functions such as `exp` and
+# `powi` may differ between optimisation levels and systems.
 [profile.release]
 opt-level = 3
 lto = "thin"

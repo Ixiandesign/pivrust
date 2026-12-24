@@ -404,20 +404,26 @@ mod tests {
     }
 
     #[test]
-    fn the_default_fit_agrees_with_the_python_fits() {
-        // d = 0 .. 119 um, 5000 exp(-((d - 55 um) / 12 um)^2): shear_integration.fit_shear_profile gives (SciPy 1.18.1)
-        // gauss1 mu 5.5e-5, sigma 12e-6 / sqrt 2; gauss2 mu 4.7415358253277e-5 and sigma 2.7169086335344e-5 (a second,
-        // weak Gaussian at -40 um, which the fit of a perfect single Gaussian is free to add); skewgauss mu 5.5e-5
-        let (d, y) = profile(120, 5000.0, 55e-6, 12e-6, 0.0);
-        let g1 = default_fit(&d, &y, "gauss1").unwrap();
+    fn each_mode_finds_the_shape_it_is_made_for() {
+        let (d, one) = profile(120, 5000.0, 55e-6, 12e-6, 0.0);
+        let g1 = default_fit(&d, &one, "gauss1").unwrap();
         assert!((g1.mu - 55e-6).abs() < 1e-12 && (g1.sigma_lo - 12e-6 / 2.0f64.sqrt()).abs() < 1e-12);
-        let g2 = default_fit(&d, &y, "gauss2").unwrap();
-        assert!((g2.mu / 4.7415358253277e-5 - 1.0).abs() < 1e-8, "{}", g2.mu);
-        assert!((g2.sigma_lo / 2.7169086335344e-5 - 1.0).abs() < 1e-8, "{}", g2.sigma_lo);
-        let skew = default_fit(&d, &y, "skewgauss").unwrap();
+        let skew = default_fit(&d, &one, "skewgauss").unwrap();
         assert!((skew.mu - 55e-6).abs() < 1e-11);
-        assert!(default_fit(&d, &y, "nonsense").is_err());
-        assert!(default_fit(&d[..4], &y[..4], "gauss1").is_err());
+
+        // Two peaks: centre and variance of the mixture, weighted by height. A single peak would leave the second Gaussian
+        // free, and rounding would decide where it ends up.
+        let (_, other) = profile(120, 2000.0, 90e-6, 9e-6, 0.0);
+        let two: Vec<f64> = one.iter().zip(&other).map(|(a, b)| a + b).collect();
+        let g2 = default_fit(&d, &two, "gauss2").unwrap();
+        let mu = (5.0 * 55e-6 + 2.0 * 90e-6) / 7.0;
+        let part = |weight: f64, b: f64, c: f64| weight / 7.0 * (c * c / 2.0 + (b - mu).powi(2));
+        let sigma = (part(5.0, 55e-6, 12e-6) + part(2.0, 90e-6, 9e-6)).sqrt();
+        assert!((g2.mu / mu - 1.0).abs() < 1e-6, "{} {mu}", g2.mu);
+        assert!((g2.sigma_lo / sigma - 1.0).abs() < 1e-6, "{} {sigma}", g2.sigma_lo);
+
+        assert!(default_fit(&d, &one, "nonsense").is_err());
+        assert!(default_fit(&d[..4], &one[..4], "gauss1").is_err());
     }
 
     #[test]

@@ -1,5 +1,7 @@
 //! Particle image velocimetry.
+pub mod calibration;
 pub mod correlate;
+pub mod derive;
 pub mod error;
 pub mod field;
 pub mod image;
@@ -12,6 +14,9 @@ pub mod mask;
 pub mod numerics;
 pub mod piv;
 pub mod post;
+pub mod preprocess;
+pub mod sample;
+pub mod statistics;
 pub mod synthetic;
 mod uncertainty;
 pub mod validate;

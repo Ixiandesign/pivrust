@@ -154,22 +154,34 @@ impl Sampler {
         }
     }
 
+    /// The value at a position, which must have been prepared for `Sinc`; `None` outside the image.
+    pub(crate) fn read(&self, x: f64, y: f64) -> Option<f32> {
+        let within = |v: f64, n: usize| (0.0..=(n - 1) as f64).contains(&v);
+        (within(x, self.width) && within(y, self.height)).then(|| self.point::<8>(x as f32, y as f32))
+    }
+
+    #[inline(always)]
+    fn point<const N: usize>(&self, x: f32, y: f32) -> f32 {
+        let (c, wx) = self.kernel.at::<N>(x);
+        let (r, wy) = self.kernel.at::<N>(y);
+        let stride = self.width + 2 * BORDER;
+        let corner = (r + BORDER as isize) as usize * stride + (c + BORDER as isize) as usize;
+        let mut sum = 0.0;
+        for (k, w) in wy.iter().enumerate() {
+            let line: &[f32; N] = self.data[corner + k * stride..][..N].try_into().expect("N values");
+            sum += w * line.iter().zip(wx).map(|(p, q)| p * q).sum::<f32>();
+        }
+        sum
+    }
+
     fn warp_with<const N: usize>(&self, du: &[f32], dv: &[f32], scale: f32) -> Vec<f32> {
         let mut out = vec![0.0; self.width * self.height];
         let (right, bottom) = ((self.width - 1) as f32, (self.height - 1) as f32);
-        let stride = self.width + 2 * BORDER;
         out.par_chunks_mut(self.width).enumerate().for_each(|(y, row)| {
             let (du, dv) = (&du[y * self.width..][..self.width], &dv[y * self.width..][..self.width]);
             for (x, value) in row.iter_mut().enumerate() {
-                let (c, wx) = self.kernel.at::<N>((x as f32 + scale * du[x]).clamp(0.0, right));
-                let (r, wy) = self.kernel.at::<N>((y as f32 + scale * dv[x]).clamp(0.0, bottom));
-                let corner = (r + BORDER as isize) as usize * stride + (c + BORDER as isize) as usize;
-                let mut sum = 0.0;
-                for (k, w) in wy.iter().enumerate() {
-                    let line: &[f32; N] = self.data[corner + k * stride..][..N].try_into().expect("N values");
-                    sum += w * line.iter().zip(wx).map(|(p, q)| p * q).sum::<f32>();
-                }
-                *value = sum;
+                let (x, y) = (x as f32 + scale * du[x], y as f32 + scale * dv[x]);
+                *value = self.point::<N>(x.clamp(0.0, right), y.clamp(0.0, bottom));
             }
         });
         out

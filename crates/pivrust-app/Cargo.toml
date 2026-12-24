@@ -67,5 +67,5 @@ path = "pivrust"
 
 [package.metadata.packager.nsis]
 # no administrator needed
-install-mode = "currentUser"
+installer-mode = "currentUser"
 installer-icon = "assets/icon.ico"

@@ -1,10 +1,10 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy", "scipy"]
+# dependencies = ["numpy", "scipy", "vtk"]
 # ///
 """Open the files that `pivrust` writes with independent readers and compare them with the CSV.
 
-Usage: uv run scripts/check_formats.py FOLDER, where FOLDER holds field.csv, .npz, .mat, .nc and .vtk of one field.
+Usage: uv run scripts/check_formats.py FOLDER, where FOLDER holds field.csv, .npz, .mat, .nc, .vtk and .dat of one field.
 """
 
 import csv
@@ -13,6 +13,10 @@ from pathlib import Path
 
 import numpy as np
 from scipy.io import loadmat, netcdf_file
+from vtkmodules.util.numpy_support import vtk_to_numpy
+from vtkmodules.vtkCommonDataModel import vtkMultiBlockDataSet
+from vtkmodules.vtkIOGeometry import vtkTecplotReader
+from vtkmodules.vtkIOLegacy import vtkDataSetReader
 
 folder = Path(sys.argv[1])
 rows = list(csv.DictReader(line for line in open(folder / "field.csv", encoding="utf-8") if not line.startswith("#")))
@@ -36,13 +40,23 @@ with netcdf_file(folder / "field.nc", mmap=False) as nc:
     assert nc.variables["u"].units
     check("NetCDF (read by SciPy)", lambda name: nc.variables[name][:].copy())
 
-vtk = (folder / "field.vtk").read_bytes()
+
+def points(reader, file):
+    """The values at the grid points as the readers of VTK, which ParaView uses, see them."""
+    reader.SetFileName(str(file))
+    reader.Update()
+    output = reader.GetOutput()
+    if isinstance(output, vtkMultiBlockDataSet):
+        output = output.GetBlock(0)
+    data = output.GetPointData()
+    names = [data.GetArrayName(k) for k in range(data.GetNumberOfArrays())]
+    # Tecplot has the unit in the name
+    return lambda name: vtk_to_numpy(data.GetArray(next(n for n in names if n.split(" ")[0] == name)))
 
 
-def scalars(name):
-    start = vtk.index(f"SCALARS {name} double 1\nLOOKUP_TABLE default\n".encode())
-    start = vtk.index(b"default\n", start) + len(b"default\n")
-    return np.frombuffer(vtk, ">f8", shape[0] * shape[1], start)
-
-
-check("VTK (layout of the legacy format)", scalars)
+reader = vtkDataSetReader()
+reader.ReadAllScalarsOn()
+check("VTK (read by VTK)", points(reader, folder / "field.vtk"))
+# in Tecplot files missing values are 0, which the status tells apart
+want = {name: np.nan_to_num(values) for name, values in want.items()}
+check("Tecplot (read by VTK)", points(vtkTecplotReader(), folder / "field.dat"))

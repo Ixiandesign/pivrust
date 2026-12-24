@@ -1,5 +1,9 @@
 # First release: implementation plan
 
+**Status:** carried out. The median test's defaults were changed during validation, see
+[Finding wrong vectors](../validation.md#finding-wrong-vectors). What is left is publishing, see
+[Releasing](../../CONTRIBUTING.md#releasing).
+
 **Goal:** a library, a command line and an installable app for two-dimensional PIV that researchers can check against
 open data themselves.
 

@@ -45,9 +45,9 @@ How good is it? Without units the result can be compared with the truth:
 $ pivrust run demo -o px
 $ pivrust compare px/0001_image_0001_a.csv demo/truth.csv
 points     961
-bias       u +0.0010  v -0.0011 px/pair
-rms error  u 0.0146  v 0.0167 px/pair
-error      median 0.0159, 95 % below 0.0387, largest 0.1137 px/pair
+bias       u +0.0010  v -0.0012 px/pair
+rms error  u 0.0145  v 0.0164 px/pair
+error      median 0.0159, 95 % below 0.0367, largest 0.1106 px/pair
 ```
 
 ## Commands
@@ -102,7 +102,7 @@ A table starts with its units and holds one vector per line:
 ```text
 # pivrust vector field; length=px; velocity=px/pair
 x,y,u,v,status,correlation,peak_ratio,uncertainty_u,uncertainty_v
-15.5,15.5,0.4828563853502849,-0.4934083278262695,valid,0.96542174,6.1859446,0.017452506,0.016903946
+15.5,15.5,0.482857299468464,-0.4934060861691543,valid,0.9654219,6.185955,0.01744923,0.01690353
 ```
 
 `status` is `valid`, `second_peak`, `replaced`, `rejected` or `masked`. Only the first two are measurements. The

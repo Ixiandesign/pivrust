@@ -1,6 +1,6 @@
 # 2. What to build, and what not to
 
-Date: 2026-12-23. Status: accepted.
+Date: 2026-12-23. Status: accepted. Everything marked "build" or "keep" is in version 0.1.0.
 
 Tools reviewed: PIVlab 3.14 (MATLAB, MIT), OpenPIV-python 0.25 (GPL), PIVTOOLs (GPL), FluidImage (BSD), JPIV, Prana
 (GPL), ffpiv (AGPL), TorchPIV (MIT). Commercial packages (DaVis, DynamicStudio, Insight 4G, PIVview) were not surveyed

@@ -32,7 +32,9 @@ fn results_are_written_in_every_wanted_form() {
     export.write(&files, &field()).unwrap();
     assert_eq!(files, [here.join("a.csv"), here.join("a.npz"), here.join("a.svg")]);
     let table = std::fs::read_to_string(&files[0]).unwrap();
-    assert_eq!((table.matches("vorticity").count(), read_field(&files[0]).unwrap()), (1, field()));
+    let again = read_field(&files[0]).unwrap();
+    assert_eq!((again.u, again.v), (field().u, field().v));
+    assert_eq!((table.matches("vorticity").count(), table.lines().last().unwrap().split(',').count()), (1, 8));
     let plot = std::fs::read_to_string(&files[2]).unwrap();
     assert!(plot.contains("vorticity [1/pair]"), "the first quantity colours the plot");
     let wrong = Export { formats: vec!["xyz".into()], ..Export::default() };

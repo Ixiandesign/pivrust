@@ -1,0 +1,59 @@
+[package]
+name = "pivrust-app"
+description = "Particle image velocimetry with a graphical interface: images in, vector fields out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords = ["piv", "velocimetry", "fluid", "gui", "science"]
+categories = ["science", "visualization"]
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "pivrust-app"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "wayland", "wgpu", "x11"] }
+egui-phosphor = "0.15"
+egui_plot = "0.39"
+image = { version = "0.25", default-features = false, features = ["png"] }
+pivrust = { path = "../pivrust", version = "0.1.0", features = ["png"] }
+rfd = "0.18"
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", features = ["wgpu", "eframe"] }
+
+# gives the program its icon in Windows
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[package.metadata.packager]
+product-name = "PIVRust"
+identifier = "io.github.ixiandesign.pivrust"
+category = "Science"
+description = "Particle image velocimetry: images in, vector fields out"
+homepage = "https://github.com/Ixiandesign/pivrust"
+copyright = "PIVRust contributors, MIT or Apache-2.0"
+license-file = "LICENSE-MIT"
+icons = ["assets/icon.png", "assets/icon.ico"]
+before-packaging-command = "cargo build --release -p pivrust-app -p pivrust-cli"
+binaries-dir = "../../target/release"
+out-dir = "../../target/installer"
+
+# the command line comes along
+[[package.metadata.packager.binaries]]
+path = "pivrust-app"
+main = true
+
+[[package.metadata.packager.binaries]]
+path = "pivrust"
+
+[package.metadata.packager.nsis]
+# no administrator needed
+install-mode = "currentUser"
+installer-icon = "assets/icon.ico"

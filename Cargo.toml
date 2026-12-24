@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/pivrust", "crates/pivrust-cli", "bindings/python"]
-default-members = ["crates/pivrust", "crates/pivrust-cli"]
+members = ["crates/pivrust", "crates/pivrust-cli", "crates/pivrust-app", "bindings/python"]
+default-members = ["crates/pivrust", "crates/pivrust-cli", "crates/pivrust-app"]
 
 [workspace.package]
 version = "0.1.0"

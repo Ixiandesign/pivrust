@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Licences of the software inside PIVRust</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  pre { white-space: pre-wrap; font-size: 0.8rem; border-left: 1px solid #ccc; padding-left: 1rem; }
+</style>
+<h1>Licences of the software inside PIVRust</h1>
+<p>PIVRust is built with the work of many others. These are the packages it contains, under their licences.</p>
+{{#each licenses}}
+<h2>{{name}}</h2>
+<ul>{{#each used_by}}<li>{{crate.name}} {{crate.version}}</li>{{/each}}</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</html>

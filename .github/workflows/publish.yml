@@ -1,0 +1,23 @@
+# Publishes the three packages on crates.io. Started by hand after the draft release was checked. crates.io must know
+# this workflow as a trusted publisher, which is possible once each package was published for the first time by hand.
+name: Publish on crates.io
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: login
+      - run: cargo publish --locked -p pivrust -p pivrust-cli -p pivrust-app
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.login.outputs.token }}

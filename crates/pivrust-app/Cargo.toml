@@ -41,6 +41,7 @@ homepage = "https://github.com/Ixiandesign/pivrust"
 copyright = "PIVRust contributors, MIT or Apache-2.0"
 license-file = "LICENSE-MIT"
 icons = ["assets/icon.png", "assets/icon.ico"]
+resources = ["THIRD-PARTY.html", "../pivrust/NOTICE", "../pivrust/licenses"]
 before-packaging-command = "cargo build --release -p pivrust-app -p pivrust-cli"
 binaries-dir = "../../target/release"
 out-dir = "../../target/installer"

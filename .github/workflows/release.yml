@@ -1,0 +1,108 @@
+# Builds the installers and the command line. A tag such as v0.1.0 also puts them into a draft release, which a person
+# checks and publishes. Started by hand, it only keeps the files with the run.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Also build for Linux and macOS
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  systems:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - id: pick
+        env:
+          ALL: ${{ github.event_name == 'push' || inputs.all }}
+        run: |
+          if [ "$ALL" = true ]; then
+            echo 'list=["windows-latest","ubuntu-22.04","macos-latest"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'list=["windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: systems
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.systems.outputs.list) }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install --locked cargo-packager@0.11.8
+      - run: cargo install --locked cargo-about@0.9.3 --features cli
+      - name: Licences of everything inside the programs
+        run: cargo about generate --workspace -o crates/pivrust-app/THIRD-PARTY.html about.hbs
+      - name: Installer
+        run: cargo packager --release -p pivrust-app
+      - name: Command line
+        run: |
+          mkdir -p command-line
+          cp target/release/pivrust$([ "$RUNNER_OS" = Windows ] && echo .exe) LICENSE-MIT LICENSE-APACHE command-line/
+          cp crates/pivrust-app/THIRD-PARTY.html crates/pivrust-cli/README.md command-line/
+          name="pivrust-$(echo "$RUNNER_OS-$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')"
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "target/installer/$name.zip" ./command-line/*
+          else tar -czf "target/installer/$name.tar.gz" -C command-line .; fi
+      - name: Install and try it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem target/installer/*setup.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $place = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter pivrust-app.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $place) { throw "the installer put no program in place" }
+          & (Join-Path $place.DirectoryName "pivrust.exe") --version
+          if ($LASTEXITCODE) { throw "the command line does not start" }
+          $env:PIVRUST_TRIAL = "$pwd\target\installer\window.png"
+          $run = Start-Process $place.FullName -PassThru
+          if (-not $run.WaitForExit(120000)) { $run.Kill(); throw "the program did not finish its trial" }
+          if (-not (Test-Path $env:PIVRUST_TRIAL)) { throw "the program made no picture" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            target/installer/*.exe
+            target/installer/*.deb
+            target/installer/*.AppImage
+            target/installer/*.dmg
+            target/installer/*.zip
+            target/installer/*.tar.gz
+            target/installer/*.png
+
+  draft:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: |
+          rm -f files/*.png
+          (cd files && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md files/*
+        env:
+          GH_TOKEN: ${{ github.token }}

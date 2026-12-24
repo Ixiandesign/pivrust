@@ -19,6 +19,8 @@ pub mod numerics;
 pub mod piv;
 pub mod post;
 pub mod preprocess;
+#[cfg(feature = "io")]
+pub mod render;
 pub mod sample;
 pub mod statistics;
 pub mod suggest;

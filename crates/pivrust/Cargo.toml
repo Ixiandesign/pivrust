@@ -42,3 +42,10 @@ required-features = ["io"]
 [[test]]
 name = "batch"
 required-features = ["io"]
+
+[[test]]
+name = "render"
+required-features = ["io"]
+
+[dev-dependencies]
+roxmltree = "0.20"

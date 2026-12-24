@@ -119,3 +119,26 @@ fn every_format_is_chosen_by_its_extension_and_written() {
     }
     assert!(matches!(write_field(&place("a.xyz"), &field(), &[]), Err(Error::Format { .. })));
 }
+
+/// A TIFF whose pixels are positions in a colour table, here one that inverts them. PIV Challenge images are such files.
+#[test]
+fn a_tiff_with_a_colour_table_is_read_through_the_table() {
+    let entry = |tag: u16, kind: u16, count: u32, value: u32| {
+        [&tag.to_le_bytes()[..], &kind.to_le_bytes(), &count.to_le_bytes(), &value.to_le_bytes()].concat()
+    };
+    let (width, height) = (3u32, 2u32);
+    let entries = [(256, 4, 1, width), (257, 4, 1, height), (258, 3, 1, 8), (259, 3, 1, 1), (262, 3, 1, 3), (273, 4, 1, 200), (277, 3, 1, 1), (278, 4, 1, height), (279, 4, 1, 6), (320, 3, 768, 300)];
+    let mut file = b"II\x2a\0\x08\0\0\0".to_vec();
+    file.extend((entries.len() as u16).to_le_bytes());
+    entries.iter().for_each(|(tag, kind, count, value)| file.extend(entry(*tag, *kind, *count, *value)));
+    file.extend([0; 4]);
+    file.resize(200, 0);
+    file.extend([0u8, 51, 102, 153, 204, 255]);
+    file.resize(300, 0);
+    (0..768u32).for_each(|k| file.extend(((255 - k % 256) as u16 * 257).to_le_bytes()));
+    let path = place("palette.tif");
+    std::fs::write(&path, file).unwrap();
+    let image = read_image(&path).unwrap();
+    let want = [1.0, 0.8, 0.6, 0.4, 0.2, 0.0];
+    assert!(image.data().iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3), "{:?}", image.data());
+}

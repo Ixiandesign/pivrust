@@ -13,9 +13,9 @@ pub enum Interpolation {
     /// Between the four nearest pixels. Fast, with the largest error.
     Linear,
     /// Cubic B-spline over 4 x 4 pixels.
-    #[default]
     Cubic,
-    /// Windowed sinc over 8 x 8 pixels. The smallest error, at about twice the time of `Cubic`.
+    /// Windowed sinc over 8 x 8 pixels. The smallest error, and hardly slower.
+    #[default]
     Sinc,
 }
 

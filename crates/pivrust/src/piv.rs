@@ -98,7 +98,7 @@ impl Default for Settings {
             phase_filter: PhaseFilter::Off,
             weighting: Weighting::Uniform,
             subpixel: SubPixel::Gauss,
-            interpolation: Interpolation::Cubic,
+            interpolation: Interpolation::Sinc,
             repeated_correlation: false,
             ignore_stationary: false,
             max_displacement: None,
@@ -116,13 +116,12 @@ impl Settings {
         Self { refinements: 0, interpolation: Interpolation::Linear, uncertainty: false, ..Self::default() }
     }
 
-    /// For final results: padded correlation, sinc interpolation, denser vectors and more repetitions.
+    /// For final results: padded and repeated correlation, less scatter and fewer outliers for more time.
     pub fn accurate() -> Self {
         Self {
-            passes: vec![Pass::new(64, 32), Pass::new(32, 16), Pass::new(32, 8)],
-            refinements: 3,
+            passes: vec![Pass::new(64, 32), Pass::new(48, 24), Pass::new(32, 16)],
             correlation: Correlation::Linear,
-            interpolation: Interpolation::Sinc,
+            repeated_correlation: true,
             ..Self::default()
         }
     }
@@ -520,7 +519,7 @@ fn run<'a>(pairs: usize, load: &Load<'a>, mask: Option<&Mask>, settings: &Settin
         let next = Predictor::new(&grid, &field);
         if number + 1 == count && settings.uncertainty {
             // match the images with the final vectors once more, then see how well they agree
-            let kind = if settings.interpolation == Interpolation::None { Interpolation::Cubic } else { settings.interpolation };
+            let kind = if settings.interpolation == Interpolation::None { Interpolation::Sinc } else { settings.interpolation };
             let shift = Shift::new(Some(&next), &grid, width, height, kind);
             let mut statistics = vec![Statistics::default(); grid.len()];
             for k in 0..pairs {

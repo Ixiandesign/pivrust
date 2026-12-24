@@ -1,11 +1,12 @@
 //! Image files.
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::Path;
 
 use image::{DynamicImage, ImageBuffer, ImageFormat, Luma};
 use tiff::decoder::{Decoder, DecodingResult, Limits};
+use tiff::tags::Tag;
 use tiff::ColorType;
 
 use super::{format, io};
@@ -42,7 +43,7 @@ pub fn frame_count(path: &Path) -> Result<usize> {
     if !is_tiff(path) {
         return Ok(1);
     }
-    let mut pages = Decoder::new(BufReader::new(file)).map_err(|e| format(path, e.to_string()))?;
+    let mut pages = Decoder::new(without_tables(file).map_err(|e| io(path, e))?).map_err(|e| format(path, e.to_string()))?;
     let mut count = 1;
     while pages.more_images() {
         pages.next_image().map_err(|e| format(path, e.to_string()))?;
@@ -59,7 +60,7 @@ pub fn read_frame(path: &Path, index: usize) -> Result<Image> {
     let file = File::open(path).map_err(|e| io(path, e))?;
     let absent = || format(path, format!("there is no image number {}", index + 1));
     if is_tiff(path) {
-        return page(BufReader::new(file), index).map_err(|e| match e {
+        return page(without_tables(file).map_err(|e| io(path, e))?, index).map_err(|e| match e {
             Some(reason) => format(path, reason),
             None => absent(),
         });
@@ -78,8 +79,35 @@ pub fn read_frame(path: &Path, index: usize) -> Result<Image> {
     }
 }
 
+/// The content of a TIFF in which pages with a colour table declare themselves to be gray. The `tiff` crate refuses such
+/// pages otherwise; `page` applies the table afterwards.
+fn without_tables(mut file: File) -> std::io::Result<Cursor<Vec<u8>>> {
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    let little = bytes.starts_with(b"II");
+    let number = |bytes: &[u8], at: usize, size: usize| -> usize {
+        let part = bytes.get(at..at + size).unwrap_or_default();
+        let add = |sum: usize, byte: &u8| sum << 8 | usize::from(*byte);
+        if little { part.iter().rev().fold(0, add) } else { part.iter().fold(0, add) }
+    };
+    // BigTIFF, version 43, has another layout and is left as it is
+    let mut directory = if number(&bytes, 2, 2) == 42 { number(&bytes, 4, 4) } else { 0 };
+    let mut seen = std::collections::HashSet::new();
+    while directory != 0 && seen.insert(directory) {
+        let entries = number(&bytes, directory, 2);
+        for at in (0..entries).map(|k| directory + 2 + 12 * k) {
+            if number(&bytes, at, 2) == 262 && number(&bytes, at + 8, 2) == 3 {
+                let value = at + 8 + usize::from(!little);
+                bytes[value] = 1;
+            }
+        }
+        directory = number(&bytes, directory + 2 + 12 * entries, 4);
+    }
+    Ok(Cursor::new(bytes))
+}
+
 /// One page of a TIFF; `None` as the error if there are fewer pages.
-fn page(file: BufReader<File>, index: usize) -> std::result::Result<Image, Option<String>> {
+fn page(file: impl Read + Seek, index: usize) -> std::result::Result<Image, Option<String>> {
     let text = |e: tiff::TiffError| Some(e.to_string());
     let mut pages = Decoder::new(file).map_err(text)?.with_limits(Limits::unlimited());
     for _ in 0..index {
@@ -105,8 +133,21 @@ fn page(file: BufReader<File>, index: usize) -> std::result::Result<Image, Optio
         DecodingResult::F64(v) => v.into_iter().map(|p| p as f32).collect(),
         _ => return Err(Some("this number format is not supported".into())),
     };
-    let brightness = |p: &[f32]| if channels < 3 { p[0] } else { 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2] };
-    let gray = values.chunks_exact(channels).map(brightness).collect();
+    let mix = |r: f32, g: f32, b: f32| 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let brightness = |p: &[f32]| if channels < 3 { p[0] } else { mix(p[0], p[1], p[2]) };
+    let mut gray: Vec<f32> = values.chunks_exact(channels).map(brightness).collect();
+    // all reds, then all greens, then all blues
+    if let Some(table) = pages.find_tag(Tag::ColorMap).map_err(text)? {
+        let table = table.into_u16_vec().map_err(text)?;
+        let colours = table.len() / 3;
+        if colours > 0 {
+            for value in &mut gray {
+                let k = (*value * (colours - 1) as f32).round() as usize;
+                let part = |c: usize| f32::from(table[c * colours + k.min(colours - 1)]) / 65535.0;
+                *value = mix(part(0), part(1), part(2));
+            }
+        }
+    }
     Image::new(width as usize, height as usize, gray).map_err(|e| Some(e.to_string()))
 }
 

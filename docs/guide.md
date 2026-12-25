@@ -45,7 +45,8 @@ On clean images, filters add error. Use them against a visible fault:
   be long and flat: `64x16:32x8` on the command line, `window = [64, 16]` in a settings file. They resolve the fast change
   and still hold enough particles.
 - **Step.** Half the window (50 % overlap) is usual. A smaller step gives more vectors but not independent ones.
-- **`weighting = "gaussian"`** resolves structures a third smaller, with more scatter in noisy images.
+- **`weighting = "gaussian"`** resolves structures a third smaller, with more scatter in noisy images. Try it if the flow has details of
+  about the size of the last window, such as fine turbulence: there the presets, which do not use it, [lose most](benchmarks.md#accuracy).
 - **`fast`, `default`, `accurate`.** The presets differ in care, not in kind. `accurate` takes about four times as long as the default
   and pays off in noisy images, where it leaves far fewer wrong vectors.
 - **Ensemble correlation** is for steady flows with few particles, as in micro-PIV: all pairs together give one field.

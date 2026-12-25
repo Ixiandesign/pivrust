@@ -3,7 +3,7 @@
 These scripts run pivrust and eight other open programs on the same images and compare their errors and times. The results are in
 [docs/benchmarks.md](../docs/benchmarks.md).
 
-The other programs are not part of pivrust. Some are under the GPL or AGPL, so the scripts here only call them, and none of their code
+The other programs are not part of pivrust. Some are under the GPL, LGPL or AGPL, so the scripts here only call them, and none of their code
 may be copied into the crates ([rule](../CONTRIBUTING.md)).
 
 ## Data
@@ -58,7 +58,7 @@ PROGRAMS="pivrust openpiv" ONLY="default" ./run_fields.sh ../data/tools ../data/
 QUICK=1 ./run_speed.sh ../data/tools ../data/bench ../data/quick   # tries whether everything runs
 ./run_speed.sh ../data/tools ../data/bench ../data/results         # with nothing else running
 python judge.py ../data ../data/results                            # errors, in results/accuracy.json and ensemble.json
-python report.py ../data/results ../docs                           # tables and charts of docs/benchmarks.md
+python report.py ../data/results ../docs                           # tables and charts of docs/benchmarks.md and README.md
 ```
 
 Every program runs as its documentation says. That includes the numbers of processes: as many as there are threads for Python programs, and as many

@@ -1,23 +1,64 @@
 # Benchmarks
 
-pivrust 0.1.0 and eight other open PIV programs on the same images: how large are the errors, and how long does it take? The images
-and their true displacements come from the literature. The [validation](validation.md) is the place to ask whether pivrust is right; this page
-asks whether something else is better.
+How does pivrust compare with similar tools? This page describes pivrust, eight other open PIV programs, the images they were all
+tested on, and what came out: how large the errors are, and how long it takes. The images and their true displacements come from the literature.
 
-The scripts, the versions and the commands that repeat everything are in [`benchmarks/`](../benchmarks/README.md).
+Measured in December 2026 with pivrust 0.1.0. The [validation](validation.md) asks whether pivrust is right; this page asks whether something
+else is better. The scripts and commands that repeat everything are in [`benchmarks/`](../benchmarks/README.md).
+
+**Contents:** [In short](#in-short) · [pivrust](#pivrust) · [Similar tools](#similar-tools) · [The benchmarks](#the-benchmarks) · [Rules](#rules) ·
+[Accuracy](#accuracy) · [Turbulent channel flow](#turbulent-channel-flow) · [Speed](#speed) · [Limits](#limits-of-this-comparison)
 
 ## In short
 
 - **pivrust is among the most accurate, but not the best.** Of 20 kinds of images it has the smallest error in 4, is level with the best in 3 and is
-  behind in 13. [PaIRS](https://doi.org/10.55037/lxlaser.21st.120) is best in 9, most clearly in fine turbulence and short waves.
-- **pivrust is strongest in smooth flows and noise**, behind a step, behind a cylinder and on the photographs of a rotating disc.
-- **It is fast, but not the fastest.** `fast` takes 26 ms for a pair of 1 megapixel, like the fastest others, which make smaller errors in that time.
-  `default` takes 71 ms, against 56 and 80 ms for the levels of PaIRS that come closest in accuracy.
-- **Its optical flow** has the errors of PIVlab's in a fifth of the time.
-- If your flow has structures of about the size of your windows, use PaIRS or give the windows of pivrust weights (`weighting = "gaussian"`). The
-  [plan](design/0004-benchmarks.md) says how pivrust is to catch up.
+  behind in 13. [PaIRS](https://doi.org/10.55037/lxlaser.21st.120) is the most accurate overall.
+- **It is strongest in uniform motion with noise and in smooth flows**: behind a step, in the wake of a cylinder and on the photographs of a rotating disc.
+- **It is weakest where the flow has structures of about the size of the windows**, as in fine turbulence. There, use PaIRS or give the windows of pivrust
+  weights (`weighting = "gaussian"`).
+- **It is fast, but not the fastest.** `fast` takes 26 ms for a pair of 1 megapixel, like PIVTOOLs and the fastest level of PaIRS, which make 12 % smaller
+  errors. `default` takes 71 ms, against 56 and 80 ms for the levels of PaIRS that come closest in accuracy.
+- **Its optical flow** makes the same errors as PIVlab's on 8 of 9 kinds of images, 10 % larger ones on the standard images, and takes a fifth of its time.
 
-## Programs
+Every program at its best setting for each kind of image, geometric means:
+
+<!-- summary -->
+| Images | Kinds | pivrust [px] | Best other program [px] | Error of pivrust |
+| --- | ---: | ---: | ---: | ---: |
+| Fine turbulence | 4 | 0.199 | PaIRS, 0.108 | 84 % larger |
+| Smoother flows | 3 | 0.054 | PaIRS, 0.054 | level |
+| Standard images | 1 | 0.283 | PaIRS, 0.173 | 63 % larger |
+| Waves | 2 | 0.375 | PaIRS, 0.223 | 68 % larger |
+| Photographs | 3 | 0.133 | PaIRS, 0.116 | 15 % larger |
+| Uniform motion | 7 | 0.057 | PaIRS, 0.059 | 4 % smaller |
+<!-- /summary -->
+
+The [plan](design/0004-benchmarks.md) says why pivrust loses where it does, and how it is to catch up.
+
+## pivrust
+
+pivrust turns pairs of particle images into vector fields. A Rust library does the work. A [command line](../crates/pivrust-cli/README.md) and an
+[app](app.md) for Windows and Linux use it, and all three read the same settings files. It is free under the MIT or the Apache licence.
+
+An analysis runs like this; [Methods](methods.md) has the details and the papers:
+
+1. Both images are divided into windows. The correlation of two windows has a peak at their displacement, found to a fraction of a pixel.
+2. The images are deformed by the displacement found so far, each by half, and correlated again with smaller windows.
+3. Between these passes, vectors that do not fit their neighbours are replaced. In the result they are only marked, never silently replaced.
+4. The statistics of the correlation give each vector an uncertainty.
+
+Three presets cover most uses. They differ in care, not in kind:
+
+| Preset | Windows [px] | Last pass repeated | Reading between pixels | Correlation | Uncertainty |
+| --- | --- | --- | --- | --- | --- |
+| `fast` | 64, 32 | no | linear | circular | no |
+| `default` | 64, 32 | twice | sinc over 8 × 8 px | circular | yes |
+| `accurate` | 64, 48, 32 | twice | sinc over 8 × 8 px | padded with zeros, and multiplied with that of four shifted windows | yes |
+
+Besides, pivrust has ensemble correlation for steady flows with few particles, wavelet optical flow with a vector at every pixel, image filters and masks,
+derived quantities and turbulence statistics, and files for NumPy, MATLAB, ParaView, Tecplot and NetCDF.
+
+## Similar tools
 
 | Program | Version | Licence | Method |
 | --- | --- | --- | --- |
@@ -31,16 +72,48 @@ The scripts, the versions and the commands that repeat everything are in [`bench
 | [fluidimage](https://foss.heptapod.net/fluiddyn/fluidimage) | 0.5.5 | BSD-3-Clause | Several passes, windows shifted |
 | [ffpiv](https://github.com/localdevices/ffpiv) | 0.2.1 | AGPL-3.0 | One pass |
 
+What each offers beyond correlating image pairs, as found in the files of these versions. A dash means that none was found:
+
+| Program | How to use it | Optical flow | Ensemble correlation | Stereo PIV | Uncertainty of vectors | Graphics card |
+| --- | --- | --- | --- | --- | --- | --- |
+| pivrust | App, command line, Rust | yes | mean flow | – | yes | – |
+| PaIRS | App, Python | – | – | yes | – | – |
+| PIVlab | App, MATLAB | yes | mean flow | – | yes, off by default | – |
+| PIVTOOLs | App, command line | – | mean flow and Reynolds stresses | yes | – | – |
+| OpenPIV | Python | – | – | – | – | – |
+| OpenPIV-GPU | Python | – | – | – | – | needed |
+| TorchPIV | App, Python | – | – | – | – | yes |
+| fluidimage | Python, viewers | yes | – | yes | – | yes, did not run here |
+| ffpiv | Python | – | – | – | – | – |
+
+## The benchmarks
+
+**Accuracy** is measured on 419 image pairs with a known flow, in 20 kinds. Each group asks a different question:
+
+| Group | Images | What it tests | How the truth is known | Source |
+| --- | --- | --- | --- | --- |
+| Fine turbulence | 4 flows, 20 pairs each, 256 × 256 px | Structures as small as the windows | Synthetic, known at every pixel | [Cai et al. 2019](https://doi.org/10.1007/s00348-019-2717-2) |
+| Smoother flows | Channel, step and cylinder, 20 pairs each, 256 × 256 px | Shear and vortices larger than the windows | The same | The same |
+| Standard images | 7 pairs of a wall jet, 256 × 256 px | Few, many, large and lost particles, strong shear | Computed flow | [Okamoto et al. 2000](https://doi.org/10.1088/0957-0233/11/6/311) |
+| Waves | 1 pair, 1100 × 1600 px, judged in a clean and a noisy part | The smallest structure that is still seen | Amplitudes of the waves | 3rd PIV Challenge, [Stanislas et al. 2008](https://doi.org/10.1007/s00348-008-0462-z) |
+| Photographs | A rotating disc, 1 pair, 1024 × 1024 px | A real camera | Rigid rotation | 4th PIV Challenge, [Kähler et al. 2016](https://doi.org/10.1007/s00348-016-2173-1) |
+| | An air jet with few and with many particles, 50 pairs each, 512 × 512 px | A real flow | A second camera with almost four times as many pixels per mm | [Neal et al. 2015](https://doi.org/10.1088/0957-0233/26/7/074003) |
+| Uniform motion | 20 pairs, 256 × 256 px | The smallest possible error | Synthetic | [Cai et al. 2019](https://doi.org/10.1007/s00348-019-2717-2) |
+| | 6 noise levels, 25 pairs each, 600 × 600 px | Noise, faint and lost particles | Synthetic | [Thielicke & Sonntag 2021](https://doi.org/10.5334/jors.334) |
+
+**Turbulence statistics** come from another 400 pairs of 2048 × 2048 px by [PIVTOOLs' authors](https://doi.org/10.5258/SOTON/D3981), half of them noisy.
+**Speed** is measured on parts and whole images of the same series, on the processor with one and with many threads, and on a graphics card where a program can use one.
+
 ## Rules
 
 - **The same tests for all.** Every program gets the same image pairs and the same windows: 64, 32 and 16 px, or 64, 32 and 32 px where the
   images have fewer particles. Vectors are half a window apart.
 - **Each as its documentation says.** Every program runs with the levels or presets that it documents, or with its defaults where it has none.
-  Nothing was tuned beyond that, for pivrust neither.
+  Nothing was tuned beyond that, not for pivrust either.
 
   | Program | Settings |
   | --- | --- |
-  | pivrust | Its presets `fast`, `default` and `accurate`; optical flow with its defaults |
+  | pivrust | Its presets `fast`, `default` and `accurate` with the windows above; optical flow with its defaults |
   | PaIRS | The levels of its Process tab: fast, standard, advanced, high resolution, adaptive |
   | PIVlab | Its three levels of robustness, with the contrast enhancement of its example script; optical flow with its defaults |
   | PIVTOOLs | The settings that its authors published for the turbulent channel, and those that it writes for a new project |
@@ -57,7 +130,7 @@ The scripts, the versions and the commands that repeat everything are in [`bench
 - **Differences below 2 % are ties.**
 - ffpiv correlates only once. In uniform motion larger windows always win, so there it is held to the last window of the others.
 
-Some programs have further options that can make them more accurate than their documented settings do. That is true of pivrust, too.
+Most programs, pivrust included, have further options that can make them more accurate than this.
 
 ## Accuracy
 
@@ -104,11 +177,11 @@ small synthetic images only, where it does well.
   Its higher levels weight the windows and repeat the last pass. pivrust can do both, but none of its presets does.
 - **pivrust** has the smallest errors behind the step, behind the cylinder, on the rotating disc and at one noise level, and is level
   with the best at three others.
-- **PIVlab** is about 10 % ahead of pivrust in uniform motion without noise. With noise its errors grow faster, because the contrast
+- **PIVlab** is 10 to 11 % ahead of pivrust in uniform motion without noise. With noise its errors grow faster, because the contrast
   enhancement of its example script raises noise, too.
 - **PIVTOOLs** is 5 % ahead in the air jet with few particles. Three of the five levels of PaIRS lose the core of that jet: they take it for wrong
   vectors and fill it in from outside. Its standard level does not.
-- **Optical flow** is as good as the best correlation in the two finest turbulent flows and better in most of the others. pivrust uses the
+- **Optical flow** is as good as the best correlation in the two finest turbulent flows and better in four of the other seven kinds. pivrust uses the
   method of PIVlab, with the same errors within 1 % except in the standard images. There one of seven images settles on a different solution.
 
 <details>
@@ -143,8 +216,8 @@ small synthetic images only, where it does well.
 
 ### One setting for everything
 
-Nobody knows the truth of their own images, so nobody can choose the best setting for each. This table takes one setting for all of them. 1.00 would be the
-smallest error of all programs and settings on every image. The six groups count equally.
+With your own images you do not know the truth, so you cannot pick the best setting for each. This table keeps one setting for all of them. 1.00 would be the
+smallest error of all programs and settings on every kind of image. The six groups count equally.
 
 <!-- overall -->
 | Program | Setting | Overall | Fine turbulence | Smoother flows | Standard images | Waves | Photographs | Uniform motion |
@@ -171,14 +244,14 @@ smallest error of all programs and settings on every image. The six groups count
 | ffpiv | 16 px | **3.69** | 2.91 | 4.61 | 4.89 | 2.08 | 2.90 | 6.35 |
 <!-- /overall -->
 
-The order of the first places depends on the choice of images. Without the fine turbulence pivrust's `accurate` would lead with 1.35 to 1.39. Leaving
-out any other group keeps PaIRS in front, by up to 0.3.
+The order of the first places depends on the choice of images. Without the fine turbulence, `accurate` of pivrust would lead by 1.35 to 1.39. Without
+any other group, PaIRS stays in front.
 
 ## Turbulent channel flow
 
-200 pairs of 2048 × 2048 px show particles in a simulated turbulent channel. The table compares the mean velocity *U* and the Reynolds stresses of all
-fields with those of the particles themselves, from 30 to 950 wall units: 1.00 is right. The noisy images have weaker particles, noise and lost
-pairs.
+Two series of 200 pairs of 2048 × 2048 px show particles in a simulated turbulent channel. The table compares the mean velocity *U* and the Reynolds stresses of all
+fields with those of the particles themselves, from 30 to 950 wall units: 1.00 is right. The images of the second series have weaker particles, noise and
+lost pairs.
 
 <!-- channel -->
 | Program | Setting | U, clean | uu, clean | vv, clean | uv, clean | U, noisy | uu, noisy | vv, noisy | uv, noisy |
@@ -197,8 +270,8 @@ pairs.
 | ffpiv | 32 px | 0.948 | 2.096 | 2.523 | 1.038 | 0.532 | 40.819 | 74.875 | 4.925 |
 <!-- /channel -->
 
-- In the clean images the programs with several passes agree within a few percent on *U*, *uu* and *uv*, but for OpenPIV-GPU. What they share, such as
-  5 % too much *vv*, most likely comes from the images or their statistics, not from a program.
+- In the clean images the programs with several passes agree within a few percent on *U*, *uu* and *uv*, but for OpenPIV-GPU and fluidimage. What they
+  share, such as 5 % too much *vv*, most likely comes from the images or their statistics, not from a program.
 - In the noisy images the scatter of the vectors adds to the stresses, first to *vv*, the smallest. PIVTOOLs adds least, then the standard level of
   PaIRS, then pivrust and OpenPIV. The finest level of PaIRS adds 55 %.
 - PIVlab adds 52 to 59 % with the contrast enhancement of its example script. In a trial without it, it added 10 to 11 %.
@@ -225,7 +298,7 @@ windows: its authors set 8 px for this, the others end with 16 px. Stresses from
 Intel Core i5-12600KF (10 cores, 16 threads), 16 GB, Nvidia RTX 4060 Ti, Windows 11, from image files on disk to vectors in memory. Windows are 64, 32,
 32 px at 1 megapixel and 64, 32, 16 px at 4 megapixels. Every program analyses the same 48 pairs, or 12 of them on one thread. The first
 run does not count; the times are the median of three more, or one more where a run takes over a minute. PIVTOOLs can only be measured from
-start to end, so its times are the difference between a long and a short run.
+start to end, so its times are the difference between a long and a short run, at 1 megapixel with every pair five times.
 
 The measured programs had priority over all others on the computer, which kept up to three of the 16 threads busy. pivrust ran with its presets as they are,
 so the times of `default` and `accurate` contain the uncertainty of every vector.
@@ -264,12 +337,13 @@ Time per pair in ms. "Processor" is the fastest of the numbers of threads and pr
   of the first two are 12 % smaller than those of pivrust.
 - **At the usual settings** PaIRS is faster than pivrust, by a fifth at 1 megapixel and by 37 % at 4 (`standard` against `default`), and pivrust 6 % more
   accurate. `advanced` of PaIRS takes about as long as `default` of pivrust and is 9 % more accurate.
-- **A quarter of the time of `default`** goes into the uncertainty of the vectors. No other program reported one in these runs. Without it, it takes 49 and 295 ms.
+- **A quarter to a third of the time of `default`** goes into the uncertainty of the vectors. No other program reported one in these runs. Without it,
+  `default` takes 49 and 295 ms.
 - **`accurate` does not pay off outside noise and smooth flows.** It takes four times as long as `default` for 3 % smaller errors overall.
-- **Graphics card**: TorchPIV with DWS takes 21 ms at 1 megapixel, about as long as PIVTOOLs on the processor, and a third more than it at 4 (163 ms). OpenPIV-GPU is slower than
-  OpenPIV on the processor. At 4 megapixels it nearly fills the 8 GB of the card.
-- **Threads**: pivrust gets seven times as fast with 16 threads. PaIRS and OpenPIV need 16 processes to get five to six times as fast; one process
-  with 16 threads makes them two to three times as fast.
+- **Graphics card**: TorchPIV with DWS takes 21 ms at 1 megapixel, about as long as PIVTOOLs on the processor, and a third longer than it at 4. OpenPIV-GPU
+  is slower than OpenPIV on the processor. At 4 megapixels it nearly fills the 8 GB of the card.
+- **Threads**: with 16 threads pivrust gets seven times as fast. PaIRS gets six and OpenPIV five times as fast with 16 processes; in one process
+  with 16 threads PaIRS gets three times and OpenPIV less than twice as fast.
 
 How the time falls with more threads. Two numbers are processes × threads:
 
@@ -312,15 +386,29 @@ Optical flow on pairs of 256 × 256 px:
 | PIVlab | optical flow | 256 px | 6 | 219 |
 <!-- /flow -->
 
-## What is not compared
+## Limits of this comparison
+
+- **The developer of pivrust made it.** The rules above are there to keep it fair, and the scripts to let you check. If a program of yours
+  is not used as it should be, please open an [issue](https://github.com/Ixiandesign/pivrust/issues).
+- **Some images were known before.** The validation of pivrust uses the standard images, waves, disc, jet and noise levels, too. The flows of Cai et al. and the
+  turbulent channel were new to it. The noise levels come from PIVlab's authors and the channel from those of PIVTOOLs.
+- **Vectors are half a window apart.** Many studies let their windows overlap by 75 %, which can change the order.
+- **Most images are synthetic.** The disc and the waves are a single pair each.
+- **One computer, one system.** Times differ elsewhere, and with them perhaps the order.
+
+Not compared were:
 
 - Stereo and volumetric PIV, which pivrust does not have.
 - Graphics cards beyond OpenPIV-GPU and TorchPIV. The code of PIVTOOLs for that is a placeholder, that of PIVlab is commented out, and that of fluidimage uses
   a function that NumPy removed in version 1.24; with older versions the rest of it fails on Windows.
-- What needs more than 16 GB of memory: ffpiv with windows of 64 px, PIVlab at its highest level and fluidimage with more than two processes, all at 4 megapixels.
+- What needs more than 16 GB of memory at 4 megapixels: ffpiv with windows of 64 px, PIVlab at its highest level, and fluidimage with more than two processes.
 - Programs that are not open, such as DaVis, DynamicStudio or VidPIV, and open ones without a way to run them from a script.
-- PIVlab's optical flow and that of pivrust on large images. The two share one method and give the same vectors within a few thousandths of a pixel almost
+- Optical flow on large images. PIVlab and pivrust share one method there and give the same vectors within a few thousandths of a pixel almost
   everywhere.
+
+## Repeat it
+
+[`benchmarks/README.md`](../benchmarks/README.md) lists the data with their terms, the exact versions, and the commands from the download to the tables of this page.
 
 ## What follows
 

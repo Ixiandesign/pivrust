@@ -2,6 +2,10 @@ cff-version: 1.2.0
 message: If you use this software, please cite it as below, and the papers behind the methods you used (docs/methods.md).
 title: "PIVRust: particle image velocimetry in Rust"
 type: software
+abstract: >-
+  A library, a command-line program and an app for two-dimensional particle image velocimetry: multi-pass and ensemble
+  correlation with window deformation, wavelet optical flow, vector validation and uncertainty from correlation statistics.
+  Validated on open images of the International PIV Challenge and other published tests.
 authors:
   - family-names: Mahoney
     given-names: Kaden

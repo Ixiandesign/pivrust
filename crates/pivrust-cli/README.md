@@ -122,7 +122,9 @@ Existing results are never replaced unless `--force` is given.
 ## Accuracy
 
 The methods and their errors on synthetic images and on the open images of the PIV Challenge are in the
-[validation report](https://github.com/Ixiandesign/pivrust/blob/main/docs/validation.md).
+[validation report](https://github.com/Ixiandesign/pivrust/blob/main/docs/validation.md). The
+[benchmarks](https://github.com/Ixiandesign/pivrust/blob/main/docs/benchmarks.md) compare accuracy and speed with eight other open programs,
+and say where those are better.
 
 ## Licence
 

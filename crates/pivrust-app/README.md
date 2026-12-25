@@ -27,6 +27,8 @@ It needs a graphics driver for Direct3D 12, Vulkan or, on macOS, Metal.
 Press **Try an example** for a first try, or drop images on the window. The
 [guide to the app](https://github.com/Ixiandesign/pivrust/blob/main/docs/app.md) walks through an analysis, and the
 [PIV guide](https://github.com/Ixiandesign/pivrust/blob/main/docs/guide.md) explains how to choose settings and judge results.
+How accurate and how fast it is, next to eight other open programs, is in the
+[benchmarks](https://github.com/Ixiandesign/pivrust/blob/main/docs/benchmarks.md).
 
 The same engine is available as a [command line](https://crates.io/crates/pivrust-cli) and as a
 [Rust library](https://crates.io/crates/pivrust). Settings files work in all of them.

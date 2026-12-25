@@ -30,6 +30,8 @@ plots, and files for NumPy, MATLAB, ParaView, Tecplot and NetCDF. Two-dimensiona
 - [Methods](https://github.com/Ixiandesign/pivrust/blob/main/docs/methods.md) and the papers they come from
 - [Validation](https://github.com/Ixiandesign/pivrust/blob/main/docs/validation.md) on open images, next to PIVlab and
   OpenPIV
+- [Benchmarks](https://github.com/Ixiandesign/pivrust/blob/main/docs/benchmarks.md) of accuracy and speed against eight other open
+  programs, including where they are better
 
 Not writing a program? There is a [command line](https://crates.io/crates/pivrust-cli) and an
 [app](https://github.com/Ixiandesign/pivrust/releases) with the same engine.

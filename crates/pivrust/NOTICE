@@ -19,4 +19,5 @@ SciPy (BSD-3-Clause, Copyright (c) 2001-2002 Enthought, Inc., 2003 SciPy Develop
 scirs2-interpolate 0.6.6 (Apache-2.0, COOLJAPAN OU) - LICENSE-APACHE
     crates/pivrust/src/numerics/fitpack.rs and regrid.rs are copies of its files of those names. Changed: module paths.
 
-No code comes from GPL or AGPL packages (OpenPIV, PIVTOOLs, Prana, ffpiv). They were read about, not read from.
+No code comes from GPL, LGPL or AGPL packages (OpenPIV, OpenPIV-Python-GPU, PIVTOOLs, Prana, PaIRS, ffpiv). The benchmark
+scripts in the repository run some of them as separate programs.

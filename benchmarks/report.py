@@ -1,4 +1,4 @@
-"""Write docs/benchmarks.md and its charts from RESULTS/accuracy.json and RESULTS/speed.jsonl.
+"""Write the tables of docs/benchmarks.md and README.md and the charts from RESULTS/accuracy.json and RESULTS/speed.jsonl.
 
     python report.py RESULTS DOCS
 """
@@ -145,10 +145,11 @@ def main():
     out = {}
 
     # every program at its best for each case: chosen on one half, judged on the other
-    rows, chart, wins, chosen = [], [], [], []
+    rows, chart, wins, chosen, summary = [], [], [], [], []
     ratio = collections.defaultdict(dict)
     for family, cases in FAMILIES.items():
         rows.append([f"**{family}**"] + [""] * (len(PROGRAMS) + 2))
+        errors = collections.defaultdict(list)
         for case, name in cases.items():
             usable = {(p, s): r for p, t in by[case].items() for s, r in t.items() if allowed(p, s, case)}
             row, other = {}, {}
@@ -163,12 +164,21 @@ def main():
             rows.append([name] + [show(row[p][0]) if p in row else "" for p in PROGRAMS] + [f"{other[p][0]:.3f}" if p in other else "" for p in ("pivrust", "PIVlab")])
             chosen.append([name] + [row[p][1] if p in row else "" for p in PROGRAMS])
             chart.append((name, {p: v for p, (v, _) in row.items()}))
+            for program, (v, _) in row.items():
+                errors[program].append(v)
             first = min(r["all"]["error"] for (_, s), r in usable.items() if not flow(s))
             for key, r in usable.items():
                 if not flow(key[1]):
                     ratio[key][case] = r["all"]["error"] / first
+        # the family in one line: geometric means, against the best other program that ran on all of its cases
+        mean = {p: math.exp(sum(map(math.log, v)) / len(v)) for p, v in errors.items() if len(v) == len(cases)}
+        rival = min((p for p in mean if p != "pivrust"), key=mean.get)
+        more = mean["pivrust"] / mean[rival] - 1
+        verdict = "level" if 1 / 1.02 <= 1 + more <= 1.02 else f"{abs(100 * more):.0f} % {'larger' if more > 0 else 'smaller'}"
+        summary.append([family, str(len(cases)), f"{mean['pivrust']:.3f}", f"{rival}, {mean[rival]:.3f}", verdict])
+    out["summary"] = table(["Images", "Kinds", "pivrust [px]", "Best other program [px]", "Error of pivrust"], summary)
     out["accuracy"] = table(["Error [px]"] + PROGRAMS + ["Optical flow, pivrust", "Optical flow, PIVlab"], rows)
-    (docs / "charts/bench_accuracy.svg").write_text(dots(chart, "error [px], each program at its best setting"), encoding="utf8")
+    (docs / "charts/bench_accuracy.svg").write_text(dots(chart, "error [px], each program at its best setting"), encoding="utf8", newline="\n")
 
     out["chosen"] = table(["Images"] + PROGRAMS, chosen, 1 + len(PROGRAMS))
     tried = collections.Counter(p for p, _ in {(p, s) for case in NAMES for p, t in by[case].items() for s in t})
@@ -220,7 +230,7 @@ def main():
             ms, kind = min(best)
             points.append((program + " (GPU)" if kind == "GPU" and "GPU" not in program else program, setting, ms, score))
     if points:
-        (docs / "charts/bench_speed.svg").write_text(cloud(points, "time per pair of 1 megapixel [ms]", "error, times the smallest"), encoding="utf8")
+        (docs / "charts/bench_speed.svg").write_text(cloud(points, "time per pair of 1 megapixel [ms]", "error, times the smallest"), encoding="utf8", newline="\n")
 
     lines = [[p, s, i, str(json.loads(t)), f"{ms:.0f}"] for (p, s, i, t), (ms, _) in time.items() if i == "256 px"]
     out["flow"] = table(["Program", "Setting", "Images", "Threads", "Time per pair [ms]"], lines, 4)
@@ -250,8 +260,9 @@ def main():
     out["ensemble"] = table(["Program", "Setting", *(f"{q}, {k}" for k in ("clean", "noisy") for q in ("U", "uu", "vv", "uv"))], rows, 2)
 
     (results / "tables.md").write_text("\n\n".join(f"## {k}\n\n{v}" for k, v in out.items()), encoding="utf8")
-    page = docs / "benchmarks.md"
-    if page.exists():
+    for page in (docs / "benchmarks.md", docs.parent / "README.md"):
+        if not page.exists():
+            continue
         words = page.read_text(encoding="utf8")
         for name in out:
             start, end = f"<!-- {name} -->\n", f"\n<!-- /{name} -->"

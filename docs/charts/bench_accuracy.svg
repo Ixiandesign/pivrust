@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 570" width="640" height="570" font-family="system-ui, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<circle cx="250.0" cy="16.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="260.0" y="20.0" text-anchor="start" fill="#191919" >pivrust</text>
+<circle cx="320.0" cy="16.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<text x="330.0" y="20.0" text-anchor="start" fill="#191919" >PaIRS</text>
+<circle cx="382.0" cy="16.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<text x="392.0" y="20.0" text-anchor="start" fill="#191919" >PIVlab</text>
+<circle cx="448.0" cy="16.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>other programs</title></circle>
+<text x="458.0" y="20.0" text-anchor="start" fill="#191919" >other programs</text>
+<line x1="284.7" x2="284.7" y1="34" y2="528" stroke="#e7e7e7"/>
+<text x="284.7" y="544.0" text-anchor="middle" fill="#666666" >0.02</text>
+<line x1="373.0" x2="373.0" y1="34" y2="528" stroke="#e7e7e7"/>
+<text x="373.0" y="544.0" text-anchor="middle" fill="#666666" >0.05</text>
+<line x1="439.8" x2="439.8" y1="34" y2="528" stroke="#e7e7e7"/>
+<text x="439.8" y="544.0" text-anchor="middle" fill="#666666" >0.1</text>
+<line x1="506.7" x2="506.7" y1="34" y2="528" stroke="#e7e7e7"/>
+<text x="506.7" y="544.0" text-anchor="middle" fill="#666666" >0.2</text>
+<line x1="595.0" x2="595.0" y1="34" y2="528" stroke="#e7e7e7"/>
+<text x="595.0" y="544.0" text-anchor="middle" fill="#666666" >0.5</text>
+<text x="435.0" y="562.0" text-anchor="middle" fill="#191919" >error [px], each program at its best setting</text>
+<text x="236.0" y="50.0" text-anchor="end" fill="#191919" >Ocean surface turbulence (SQG)</text>
+<circle cx="575.6" cy="46.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="582.6" cy="46.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="564.1" cy="46.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="548.8" cy="46.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="543.4" cy="46.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="578.0" cy="46.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="466.7" cy="46.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="571.0" cy="46.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="544.9" cy="46.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="74.0" text-anchor="end" fill="#191919" >Two-dimensional turbulence</text>
+<circle cx="582.8" cy="70.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="588.8" cy="70.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="571.1" cy="70.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="552.0" cy="70.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="551.3" cy="70.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="582.4" cy="70.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="469.9" cy="70.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="573.1" cy="70.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="540.8" cy="70.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="98.0" text-anchor="end" fill="#191919" >Magnetohydrodynamic turbulence</text>
+<circle cx="521.9" cy="94.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="542.2" cy="94.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="505.7" cy="94.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="487.4" cy="94.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="477.7" cy="94.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="516.6" cy="94.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="419.2" cy="94.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="508.3" cy="94.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="474.4" cy="94.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="122.0" text-anchor="end" fill="#191919" >Isotropic turbulence</text>
+<circle cx="516.4" cy="118.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="537.2" cy="118.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="493.7" cy="118.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="479.0" cy="118.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="467.9" cy="118.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="506.0" cy="118.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="434.1" cy="118.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="490.4" cy="118.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="464.8" cy="118.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="146.0" text-anchor="end" fill="#191919" >Channel flow</text>
+<circle cx="515.5" cy="142.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="520.0" cy="142.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="442.8" cy="142.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="444.9" cy="142.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="417.9" cy="142.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="461.7" cy="142.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="393.7" cy="142.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="437.7" cy="142.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="412.0" cy="142.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="170.0" text-anchor="end" fill="#191919" >Backward-facing step</text>
+<circle cx="478.3" cy="166.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="518.2" cy="166.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="384.8" cy="166.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="420.4" cy="166.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="399.6" cy="166.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="434.5" cy="166.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="349.9" cy="166.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="362.7" cy="166.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="333.7" cy="166.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="194.0" text-anchor="end" fill="#191919" >Wake of a cylinder</text>
+<circle cx="514.4" cy="190.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="528.9" cy="190.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="445.7" cy="190.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="450.2" cy="190.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="423.1" cy="190.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="482.1" cy="190.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="399.0" cy="190.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="448.4" cy="190.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="393.9" cy="190.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="218.0" text-anchor="end" fill="#191919" >VSJ standard images 01, 03-08</text>
+<circle cx="583.1" cy="214.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="582.8" cy="214.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="548.6" cy="214.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="549.4" cy="214.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="521.9" cy="214.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="578.2" cy="214.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="493.0" cy="214.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="551.0" cy="214.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="540.2" cy="214.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="242.0" text-anchor="end" fill="#191919" >Waves of 400 to 20 px</text>
+<circle cx="574.2" cy="238.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="569.7" cy="238.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="565.8" cy="238.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="541.8" cy="238.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="559.1" cy="238.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="579.2" cy="238.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="465.0" cy="238.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="566.2" cy="238.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="561.0" cy="238.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="266.0" text-anchor="end" fill="#191919" >Waves with noise and lost particles</text>
+<circle cx="606.5" cy="262.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="604.3" cy="262.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="584.3" cy="262.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="580.6" cy="262.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="590.3" cy="262.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="600.5" cy="262.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="569.6" cy="262.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="577.3" cy="262.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="573.7" cy="262.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="290.0" text-anchor="end" fill="#191919" >Rotating disc</text>
+<circle cx="456.5" cy="286.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="491.6" cy="286.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="399.4" cy="286.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="441.8" cy="286.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="442.3" cy="286.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="421.6" cy="286.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="378.2" cy="286.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="371.0" cy="286.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="366.7" cy="286.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="314.0" text-anchor="end" fill="#191919" >Air jet, few particles</text>
+<circle cx="514.7" cy="310.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="557.0" cy="310.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="518.8" cy="310.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="510.0" cy="310.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="504.6" cy="310.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="539.0" cy="310.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="530.3" cy="310.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="527.8" cy="310.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="509.4" cy="310.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="338.0" text-anchor="end" fill="#191919" >Air jet, many particles</text>
+<circle cx="514.8" cy="334.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="580.2" cy="334.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="533.5" cy="334.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="536.7" cy="334.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="540.3" cy="334.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="566.1" cy="334.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="454.4" cy="334.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="578.8" cy="334.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="526.3" cy="334.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="362.0" text-anchor="end" fill="#191919" >Uniform motion</text>
+<circle cx="534.4" cy="358.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="496.5" cy="358.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="325.3" cy="358.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="397.5" cy="358.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="368.9" cy="358.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="394.9" cy="358.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="335.6" cy="358.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="311.6" cy="358.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="323.0" cy="358.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="386.0" text-anchor="end" fill="#191919" >Uniform motion, noise level 0 of 5</text>
+<circle cx="389.5" cy="382.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="449.9" cy="382.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="305.2" cy="382.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="365.7" cy="382.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="315.9" cy="382.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="349.9" cy="382.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="284.3" cy="382.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="263.5" cy="382.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="273.1" cy="382.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="410.0" text-anchor="end" fill="#191919" >Uniform motion, noise level 1 of 5</text>
+<circle cx="409.5" cy="406.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="460.5" cy="406.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="386.0" cy="406.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="413.8" cy="406.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="406.3" cy="406.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="384.2" cy="406.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="363.7" cy="406.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="434.6" cy="406.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="362.8" cy="406.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="434.0" text-anchor="end" fill="#191919" >Uniform motion, noise level 2 of 5</text>
+<circle cx="432.1" cy="430.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="469.2" cy="430.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="422.3" cy="430.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="441.2" cy="430.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="437.1" cy="430.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="409.3" cy="430.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="400.5" cy="430.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="468.5" cy="430.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="398.2" cy="430.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="458.0" text-anchor="end" fill="#191919" >Uniform motion, noise level 3 of 5</text>
+<circle cx="452.8" cy="454.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="484.6" cy="454.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="447.4" cy="454.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="464.6" cy="454.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="462.9" cy="454.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="429.1" cy="454.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="426.7" cy="454.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="493.6" cy="454.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="425.8" cy="454.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="482.0" text-anchor="end" fill="#191919" >Uniform motion, noise level 4 of 5</text>
+<circle cx="471.7" cy="478.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="501.3" cy="478.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="470.4" cy="478.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="484.6" cy="478.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="483.4" cy="478.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="448.5" cy="478.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="448.6" cy="478.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="508.0" cy="478.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="449.6" cy="478.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+<text x="236.0" y="506.0" text-anchor="end" fill="#191919" >Uniform motion, noise level 5 of 5</text>
+<circle cx="496.0" cy="502.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>ffpiv</title></circle>
+<circle cx="552.2" cy="502.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>fluidimage</title></circle>
+<circle cx="486.6" cy="502.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV</title></circle>
+<circle cx="500.3" cy="502.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>OpenPIV-GPU</title></circle>
+<circle cx="496.0" cy="502.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>PIVTOOLs</title></circle>
+<circle cx="462.9" cy="502.0" r="4" fill="#b4b4b4" stroke="#ffffff" stroke-width="1.5"><title>TorchPIV</title></circle>
+<circle cx="464.5" cy="502.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"><title>PaIRS</title></circle>
+<circle cx="514.7" cy="502.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="1.5"><title>PIVlab</title></circle>
+<circle cx="465.8" cy="502.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"><title>pivrust</title></circle>
+</svg>

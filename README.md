@@ -49,6 +49,7 @@ limits of its claimed uncertainties.
 - [The app](docs/app.md), [the command line](crates/pivrust-cli/README.md), [the library](https://docs.rs/pivrust)
 - [Methods](docs/methods.md): what is calculated, with the papers it comes from
 - [Validation](docs/validation.md)
+- [Benchmarks](docs/benchmarks.md) against eight other open PIV programs, for accuracy and speed
 - [Design decisions](docs/design), [how to contribute](CONTRIBUTING.md), [changes](CHANGELOG.md)
 
 ## Citing

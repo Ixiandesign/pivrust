@@ -30,7 +30,8 @@ cargo run --release -p pivrust-validation             # downloads 290 MB the fir
 - **Test first**, against a known answer: a displacement that was put into synthetic images, a closed formula, a published
   value. Not a number copied from an earlier run.
 - **A change to a method needs the validation.** Run it and commit the new `docs/validation.md`. If a limit breaks, the
-  change makes something worse; do not move the limit to hide that.
+  change makes something worse; do not move the limit to hide that. For a change to the correlation, the predictor or the checks,
+  run the [benchmarks](benchmarks/README.md) for pivrust as well, before and after.
 - **No images without a licence.** Data without a clear licence is downloaded when needed and never committed.
 - **No code from GPL or AGPL projects** (OpenPIV, PIVTOOLs, Prana, ffpiv). Reading the papers is fine. Code under MIT, BSD or
   Apache terms is welcome with its notice in `crates/pivrust/NOTICE`.

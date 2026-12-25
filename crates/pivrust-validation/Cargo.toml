@@ -8,10 +8,12 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 publish = false
+default-run = "pivrust-validation"
 
 [dependencies]
 pivrust = { path = "../pivrust" }
 rayon = "1.12"
+serde_json = "1"
 sha2 = "0.11"
 ureq = "3.6"
 zip = { version = "9.10", default-features = false, features = ["deflate"] }

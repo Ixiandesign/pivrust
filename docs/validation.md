@@ -18,7 +18,8 @@ images come from fixed random numbers, so everybody gets the same results.
 - **Real photographs**: on the rotating disc of the 4th PIV Challenge, vectors of 32 px windows are off by 0.04 px.
 - **Against other programs**: errors are of the same size as those of PIVlab and OpenPIV, and mostly a little smaller. In
   very noisy images PIVlab's standard settings leave slightly fewer wrong vectors than the default settings of pivrust;
-  the accurate settings leave fewer than PIVlab's best.
+  the accurate settings leave fewer than PIVlab's best. The [benchmarks](benchmarks.md) compare more programs on more images,
+  and say where others are better.
 - **Small structures**: windows of 16 px show 90 % of a wave about 35 px long, with Gaussian weights about 23 px. The best
   participant of the 3rd PIV Challenge reached 22 px.
 - **Claimed uncertainties** are a little too small on synthetic images and two to three times too small on the photographs
@@ -83,8 +84,8 @@ Case F of the 4th International PIV Challenge (Kähler et al. 2016): two photogr
 | Analysis | Rms error [px] | Bias of u [px] | Scatter of u [px] | Claimed uncertainty [px] | Centre x, y [px] | Time |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | pivrust, fast | 0.0544 | 0.0369 | 0.0392 | – | 542.41, 508.64 | 0.03 s |
-| pivrust, default | 0.0403 | 0.00596 | 0.0394 | 0.0358 | 542.34, 508.73 | 0.09 s |
-| pivrust, accurate | 0.0331 | 0.00507 | 0.0331 | 0.0359 | 542.35, 508.74 | 0.33 s |
+| pivrust, default | 0.0403 | 0.00596 | 0.0394 | 0.0358 | 542.34, 508.73 | 0.08 s |
+| pivrust, accurate | 0.0331 | 0.00507 | 0.0331 | 0.0359 | 542.35, 508.74 | 0.34 s |
 | PIVlab | 0.0421 | 0.00750 | 0.0412 | – | 542.36, 508.73 | – |
 | OpenPIV | 0.0453 | 0.0138 | 0.0430 | – | 542.38, 508.74 | – |
 

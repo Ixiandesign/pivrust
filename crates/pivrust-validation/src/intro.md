@@ -18,7 +18,8 @@ images come from fixed random numbers, so everybody gets the same results.
 - **Real photographs**: on the rotating disc of the 4th PIV Challenge, vectors of 32 px windows are off by 0.04 px.
 - **Against other programs**: errors are of the same size as those of PIVlab and OpenPIV, and mostly a little smaller. In
   very noisy images PIVlab's standard settings leave slightly fewer wrong vectors than the default settings of pivrust;
-  the accurate settings leave fewer than PIVlab's best.
+  the accurate settings leave fewer than PIVlab's best. The [benchmarks](benchmarks.md) compare more programs on more images,
+  and say where others are better.
 - **Small structures**: windows of 16 px show 90 % of a wave about 35 px long, with Gaussian weights about 23 px. The best
   participant of the 3rd PIV Challenge reached 22 px.
 - **Claimed uncertainties** are a little too small on synthetic images and two to three times too small on the photographs

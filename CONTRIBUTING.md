@@ -40,7 +40,8 @@ cargo run --release -p pivrust-validation             # downloads 290 MB the fir
 - The library never prints, exits or opens a window; it returns errors.
 - Results must not depend on the number of threads.
 
-Contributions are licensed as MIT or Apache-2.0, at the user's option, like the rest.
+pivrust is licensed under MIT or Apache-2.0, at the user's option. Unless you state otherwise, any contribution you submit for inclusion, as
+defined in the Apache-2.0 licence, is licensed in the same way without further conditions.
 
 ## Releasing
 

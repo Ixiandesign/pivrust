@@ -1,122 +1,68 @@
-# PIVRust
+# pivrust
 
 [![Checks](https://github.com/Ixiandesign/pivrust/actions/workflows/ci.yml/badge.svg)](https://github.com/Ixiandesign/pivrust/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/pivrust.svg)](https://crates.io/crates/pivrust)
 [![docs.rs](https://img.shields.io/docsrs/pivrust)](https://docs.rs/pivrust)
 
-Particle image velocimetry (PIV) measures how a fluid moves from two photographs of the particles in it. PIVRust turns such
-pairs of images into checked vector fields with uncertainties. It is free, written [entirely in Rust](#all-in-rust), ready for
-[coding agents](#use-it-with-a-coding-agent), and tested on open data.
-One engine, three ways to use it:
+pivrust is open-source software for particle image velocimetry (PIV). It calculates the velocity field of a flow from pairs of
+particle images. You can use it as a desktop app, from the command line, or as a Rust library. All three use the same code and the
+same settings file.
 
-| For | Package | Get it |
-| --- | --- | --- |
-| People who want windows and buttons | [`pivrust-app`](crates/pivrust-app) | Installer from the [releases](https://github.com/Ixiandesign/pivrust/releases) |
-| Terminals, scripts and agents | [`pivrust-cli`](crates/pivrust-cli) | `cargo install pivrust-cli`, or from the releases |
-| Developers | [`pivrust`](crates/pivrust) | `cargo add pivrust` |
+pivrust measures two velocity components in one plane. It does not support stereo PIV, tomographic PIV or particle tracking.
 
-All three read and write the same settings file. A recipe tried out in the app runs unchanged on a thousand images in
-the terminal.
+![The pivrust app: settings on the left, the vector field of a vortex in the middle, results on the right](docs/images/app.png)
 
-![The app with a vortex: settings on the left, vectors in the middle, numbers on the right](docs/images/app.png)
+## How it works
 
-## Try it
+With the default settings, pivrust analyses an image pair in five steps:
 
-In the app, press **Try an example**. On the command line, make two images of a vortex and analyse them:
+1. **Divide.** It divides both images into interrogation windows of 64 × 64 px that overlap by 50 %.
+2. **Correlate.** It cross-correlates the windows of the two images. The highest correlation peak gives the displacement of the
+   particles to a fraction of a pixel.
+3. **Refine.** It deforms both images by the measured displacement and correlates them again with windows of 32 × 32 px. It repeats
+   this pass twice.
+4. **Check.** It compares each vector with its neighbours (normalised median test). If a vector fails, pivrust tries the
+   second-highest peak. If that also fails, it rejects the vector and leaves a gap, unless you ask it to fill gaps. Between passes,
+   it replaces vectors that fail this test so that they do not affect the next pass.
+5. **Estimate the uncertainty.** It estimates the random error of each vector from the correlation statistics.
 
-```sh
-pivrust synth -o demo --flow lamb-oseen=1500:45
-pivrust run demo -o results -q vorticity --plot png
-```
+If you enter the image scale and the time between the images, the results are in physical units. pivrust can also calculate
+vorticity, strain rate, mean flow, Reynolds stresses and other quantities.
 
-In Rust, with two images `first` and `second`:
+For steady flows with few particles, you can use ensemble correlation. Wavelet-based optical flow is also available.
+[Methods](docs/methods.md) describes each calculation and cites the papers behind it.
 
-```rust
-let field = pivrust::piv::analyze(&first, &second, None, &pivrust::piv::Settings::default())?;
-println!("{} vectors, {:.1} % valid", field.len(), 100.0 * field.valid_share());
-```
+## Why use it in your research
 
-With your own images, start with the [guide](docs/guide.md). `pivrust suggest a.tif b.tif` and **Suggest settings** in the app
-look at them and propose settings.
+- **You can examine the method.** The source code is open, and the algorithms are based on published papers.
+- **You can judge each vector.** The results show its uncertainty, whether it was measured, filled or rejected, and why it was
+  rejected.
+- **You can repeat an analysis.** pivrust saves all settings with the results. The number of processor cores does not change the
+  results.
+- **You can process long recordings.** Choose the settings for one image pair in the app, then apply them to the whole series from
+  the command line.
+- **You do not need other software.** pivrust is written entirely in Rust and needs no MATLAB, Python or C libraries. It reads TIFF,
+  PNG, BMP and JPEG images and writes CSV, NumPy, MATLAB, VTK, NetCDF, Tecplot and JSON files.
 
-## Use it with a coding agent
+Consider another program in these cases:
 
-pivrust is made to be built into other programs, also by agents such as Claude Code, Codex, Cursor or Copilot. Give yours the
-[skill](skills/pivrust/SKILL.md):
+- **You need stereo PIV.** PaIRS, PIVTOOLs and fluidimage offer it.
+- **Your flow has structures about as small as the interrogation windows**, such as fine turbulence. PaIRS was more accurate in our
+  tests.
+- **You want to calculate on a graphics card.** OpenPIV-Python-GPU and TorchPIV can do this.
 
-```sh
-npx skills add Ixiandesign/pivrust --skill pivrust
-```
+## Accuracy and speed
 
-or copy the folder `skills/pivrust` into `.claude/skills` (Claude Code) or `.agents/skills` (Codex, Cursor, Copilot) of your project. Then
-ask, for example:
+**Validation.** We tested pivrust on published images with a known flow. On photographs of a rotating disc from the 4th
+International PIV Challenge, the root-mean-square error was 0.04 px. The [validation report](docs/validation.md) gives all results
+and the command that repeats them.
 
-> Add PIV to this program with pivrust. The camera gives 12-bit frames of 2048 × 1024 px, two per measurement. I need the velocity in mm/s.
+**Uncertainty.** The reported uncertainty covers random error only. On photographs of an air jet, the actual errors were two to
+three times larger. Treat the reported value as a lower limit.
 
-| What helps an agent | Where |
-| --- | --- |
-| Steps from an empty project to tested vectors, each with a check that it is done | [The skill](skills/pivrust/SKILL.md) |
-| A guide that comes with every version of the crate. Its Rust code is compiled and run with our tests, so it does not go stale | [`pivrust::guide`](https://docs.rs/pivrust/latest/pivrust/guide/), also in the crate as `src/guide.md` |
-| A test with a known displacement, which shows swapped axes, a wrong sign or a wrong row length | [Section 5 of the guide](https://docs.rs/pivrust/latest/pivrust/guide/#5-test-the-integration-with-a-known-displacement) |
-| JSON from every command, JSON errors that name the accepted values, fixed exit codes, nothing overwritten unasked | [Command line](crates/pivrust-cli/README.md#for-scripts-and-agents) |
-| Instructions for changing pivrust itself | [AGENTS.md](AGENTS.md) |
-
-## All in Rust
-
-The library, the command line and the app are Rust throughout, from reading the images to the Fourier transform and the window. So are the
-packages that they are built from. The only C inside is the runtime of the operating system, which every Rust program uses. For you that means:
-
-- **Nothing else to install.** No Python, no MATLAB, no toolbox. The command line is one file of 10 MB.
-- **One line to add it** to a Rust program, `cargo add pivrust`, with no C library to find or build.
-- **All processor cores in one process.** With 16 threads on 10 cores pivrust is seven times as fast as with one thread, and the results stay the
-  same to the last digit.
-- **Fewer hidden faults.** The compiler rules out most memory errors and data races. The exceptions are marked `unsafe`: vector
-  instructions and matrix products in five files of the library. The command line and the app have none.
-- **An agent finds many of its own mistakes**, because wrong types and forgotten errors show when it builds, not in your results.
-
-Rust does not make it the fastest by itself: PaIRS and PIVTOOLs, with compiled parts of their own, are as fast or faster. Not in
-Rust are the scripts that run the programs we compare it with.
-
-## What it does
-
-- **Correlation**: several passes with shrinking windows, symmetric window deformation, circular, padded, repeated and
-  robust phase correlation, ensemble correlation for thinly seeded steady flows.
-- **Optical flow**: wavelet-based, with a vector at every pixel if wanted.
-- **Images**: TIFF with many pages, PNG, BMP, JPEG in 8 and 16 bits; background removal, CLAHE, high-pass and other
-  filters; masks; views from an angle made flat.
-- **Checks**: normalised median test, limits, correlation and peak ratio. A vector that fails is marked, never silently
-  replaced.
-- **Uncertainty** of every vector from the correlation statistics.
-- **Results**: vorticity, strain, swirl, mean flow, Reynolds stresses, profiles, circulation, streamlines, plots; CSV,
-  NumPy, MATLAB, VTK, NetCDF, Tecplot and JSON files.
-- **Settings suggested** from your images.
-- **Metal cutting**: shear zones and slip lines, for PIV of chips.
-
-Two-dimensional, two-component PIV only. Stereo PIV is planned; tomographic PIV, particle tracking and camera control are not.
-
-## Can I trust it?
-
-Check it yourself: one command downloads the open images of the International PIV Challenge and other published tests,
-analyses them, and compares the results with the known flow and with PIVlab and OpenPIV.
-
-```sh
-cargo run --release -p pivrust-validation
-```
-
-The [validation report](docs/validation.md) is what it writes. Three of its results:
-
-- On photographs of a rotating disc from the 4th PIV Challenge, vectors of 32 px windows are off by 0.04 px.
-- Windows of 16 px with Gaussian weights and a vector every 4 px show 90 % of a wave 22 px long, as the best participant of the 3rd PIV
-  Challenge did.
-- The claimed uncertainties cover the random error only. They are a little too small on synthetic images, and two to three times too
-  small on photographs of an air jet.
-
-## How does it compare?
-
-pivrust 0.1.0 and eight other open PIV programs analysed the same 819 image pairs from the literature, each with the settings that its
-documentation names. The [benchmark report](docs/benchmarks.md) has all results, the rules and the limits.
-
-**Accuracy.** Geometric mean errors, every program at its best setting for each kind of image:
+**Comparison.** We ran pivrust and eight other open PIV programs on the same published images. PaIRS was the most accurate overall.
+pivrust was about as accurate as PaIRS for smoother flows and uniform motion, and less accurate for the other images. The table
+shows geometric mean errors. For each kind of image, it uses the documented setting of each program that gave the smallest error.
 
 <!-- summary -->
 | Images | Kinds | pivrust [px] | Best other program [px] | Error of pivrust |
@@ -129,37 +75,57 @@ documentation names. The [benchmark report](docs/benchmarks.md) has all results,
 | Uniform motion | 7 | 0.057 | PaIRS, 0.059 | 4 % smaller |
 <!-- /summary -->
 
-**Speed and accuracy.** Each dot is one setting of a program, used for all images. Left is faster, down is more
-accurate; 1 would be the smallest error of all on every kind of image:
+**Speed.** On a 10-core processor, pivrust analysed a pair of 1-megapixel images in 71 ms with the default settings and in 26 ms
+with the `fast` settings. Some other programs, including PaIRS and PIVTOOLs, were as fast or faster.
 
-![Time per image pair against error for every setting of nine programs](docs/charts/bench_speed.svg)
+We develop pivrust, so these tests are not independent. The [benchmark report](docs/benchmarks.md) gives the rules, the limits and
+the scripts, so that you can check them.
 
-- **Best at:** uniform motion with noise, the flow behind a step, the wake of a cylinder, and photographs of a rotating disc.
-- **Not best at:** fine turbulence and other structures of about the size of the windows. [PaIRS](https://www.pairs.unina.it/) is
-  more accurate there, and overall.
-- **Time per pair of 1 megapixel** on a processor with 10 cores: 26 ms with `fast`, 71 ms with `default`. PIVTOOLs (23 ms) and PaIRS (27 and
-  56 ms) are as fast or faster, OpenPIV (90 ms) and PIVlab (126 ms) slower.
-- **Optical flow** makes the same errors as PIVlab's on 8 of 9 kinds of images, 10 % larger ones on the standard images, and takes a fifth of its time.
+## Get started
 
-Where pivrust loses, there is a [plan](docs/design/0004-benchmarks.md) to catch up.
+1. Install the version that you need:
 
-## Documentation
+   | Version | How to install it |
+   | --- | --- |
+   | [App](docs/app.md) for Windows and Linux | Download it from the [releases page](https://github.com/Ixiandesign/pivrust/releases) |
+   | [Command line](crates/pivrust-cli/README.md) | Use the same page, or run `cargo install pivrust-cli` |
+   | [Rust library](https://docs.rs/pivrust) | Run `cargo add pivrust` |
 
-- [Guide](docs/guide.md): how to record, which settings to choose, how to judge a result
-- [The app](docs/app.md), [the command line](crates/pivrust-cli/README.md), [the library](https://docs.rs/pivrust)
-- [Methods](docs/methods.md): what is calculated, with the papers it comes from
-- [Validation](docs/validation.md): is it right?
-- [Guide for developers and coding agents](https://docs.rs/pivrust/latest/pivrust/guide/): building pivrust into another program
-- [Benchmarks](docs/benchmarks.md): how it compares with eight other open PIV programs, in accuracy and speed
-- [Design decisions](docs/design), [how to contribute](CONTRIBUTING.md), [changes](CHANGELOG.md)
+2. Try an example. In the app, select **Try an example**. On the command line, create two images of a vortex and analyse them:
 
-## Citing
+   ```sh
+   pivrust synth -o demo --flow lamb-oseen=1500:45
+   pivrust run demo -o results -q vorticity --plot png
+   ```
 
-If PIVRust helps your research, please cite it as described in [CITATION.cff](CITATION.cff), and the papers behind the
-methods that you used, listed in [Methods](docs/methods.md).
+3. Analyse your own images. pivrust can suggest settings from one image pair:
 
-## Licence
+   ```sh
+   pivrust suggest a.tif b.tif -o settings.toml
+   pivrust run images -c settings.toml -o my-results
+   ```
 
-[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. Some parts follow code by others under similar terms;
-see [NOTICE](crates/pivrust/NOTICE). Unless you state otherwise, any contribution you submit for inclusion, as defined in
-the Apache-2.0 licence, is licensed in the same way without further conditions.
+The [user guide](docs/guide.md) explains how to record suitable images, choose settings and judge the results.
+
+## Use it in your own software
+
+- **In Rust**, call the library. The [developer guide](https://docs.rs/pivrust/latest/pivrust/guide/) includes a test that shows
+  whether you pass the images correctly.
+- **In other languages**, run the command line, which can
+  [return results and errors as JSON](crates/pivrust-cli/README.md#for-scripts-and-agents).
+- **With a coding agent**, such as Claude Code, Codex or Copilot, install the [pivrust skill](skills/pivrust/SKILL.md). It tells the
+  agent how to add pivrust to your project and test the result:
+
+  ```sh
+  npx skills add Ixiandesign/pivrust --skill pivrust
+  ```
+
+To improve pivrust itself, read [how to contribute](CONTRIBUTING.md).
+
+## Citation and licence
+
+Cite pivrust as described in [CITATION.cff](CITATION.cff). Please also cite the [papers](docs/methods.md#references) behind the
+methods that you use.
+
+You may use pivrust under the [MIT](LICENSE-MIT) or the [Apache-2.0](LICENSE-APACHE) licence. Some parts are based on code by
+others under similar terms; see [NOTICE](crates/pivrust/NOTICE).

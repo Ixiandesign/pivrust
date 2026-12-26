@@ -25,6 +25,8 @@ tests, uncertainty from correlation statistics (Wieneke 2015), derived quantitie
 plots, and files for NumPy, MATLAB, ParaView, Tecplot and NetCDF. Two-dimensional, two-component PIV only.
 
 - [Documentation](https://docs.rs/pivrust) of the library
+- [Guide](https://docs.rs/pivrust/latest/pivrust/guide/) for building it into your program, by hand or with a coding agent; also in the crate, as `src/guide.md`. For agents
+  there is a [skill](https://github.com/Ixiandesign/pivrust/blob/main/skills/pivrust/SKILL.md), too
 - [Examples](https://github.com/Ixiandesign/pivrust/tree/main/crates/pivrust/examples): a first field, an ensemble,
   turbulence in physical units, a whole folder
 - [Methods](https://github.com/Ixiandesign/pivrust/blob/main/docs/methods.md) and the papers they come from
@@ -44,7 +46,8 @@ Not writing a program? There is a [command line](https://crates.io/crates/pivrus
 | `png` | no | Plots as PNG |
 | `serde` | with `io` | Settings and results can be serialised |
 
-Rust 1.95 or newer. Results do not depend on the number of threads. Before 1.0, a new minor version may change the API;
+All in Rust: no C library has to be found or built. Rust 1.95 or newer. Without optimisation an analysis takes about a hundred times as
+long; the guide says how to keep debug builds fast. Results do not depend on the number of threads. Before 1.0, a new minor version may change the API;
 modules hidden from the documentation may change at any time.
 
 ## Licence

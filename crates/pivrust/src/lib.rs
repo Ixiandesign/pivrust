@@ -39,6 +39,8 @@
 //! | Images with known displacement | [`synthetic`] |
 //! | Shear zones in metal cutting | [`machining`] |
 //!
+//! To build the crate into your program, by hand or with a coding agent, follow the [`guide`].
+//!
 //! # Conventions
 //!
 //! - The centre of the first pixel is (0, 0); x points right and y points down.
@@ -65,6 +67,8 @@ pub mod error;
 #[cfg(feature = "io")]
 pub mod export;
 pub mod field;
+#[doc = include_str!("guide.md")]
+pub mod guide {}
 pub mod image;
 mod interpolate;
 #[cfg(feature = "io")]

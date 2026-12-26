@@ -145,6 +145,21 @@ fn mistakes_are_explained() {
 }
 
 #[test]
+fn wrong_usage_is_json_for_a_program_that_asked_for_it() {
+    let here = folder("usage");
+    for line in ["run images --jsn --json", "--json run", "--json runn images", "synth --json --pairs many"] {
+        let error: Value = serde_json::from_str(&fails(&here, line, 2)).unwrap_or_else(|e| panic!("{line}: {e}"));
+        assert_eq!(error["code"], 2, "{line}");
+        assert!(!error["error"].as_str().unwrap().starts_with("error"), "{line}: {error}");
+    }
+    let error: Value = serde_json::from_str(&fails(&here, "run images --jsn --json", 2)).unwrap();
+    assert!(error["error"].as_str().unwrap().contains("--jsn"), "{error}");
+    // people still get text, and help is no error
+    assert!(fails(&here, "run images --jsn", 2).starts_with("error:"));
+    assert!(ok(&here, "run --help --json").contains("Usage"));
+}
+
+#[test]
 fn settings_are_suggested_as_a_recipe() {
     let here = uniform("suggest", 1);
     let found = json(&here, "suggest images/image_0001_a.png images/image_0001_b.png -o recipe.toml");

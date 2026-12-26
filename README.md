@@ -5,7 +5,8 @@
 [![docs.rs](https://img.shields.io/docsrs/pivrust)](https://docs.rs/pivrust)
 
 Particle image velocimetry (PIV) measures how a fluid moves from two photographs of the particles in it. PIVRust turns such
-pairs of images into checked vector fields with uncertainties. It is free, needs no MATLAB or Python, and is tested on open data.
+pairs of images into checked vector fields with uncertainties. It is free, written [entirely in Rust](#all-in-rust), ready for
+[coding agents](#use-it-with-a-coding-agent), and tested on open data.
 One engine, three ways to use it:
 
 | For | Package | Get it |
@@ -37,6 +38,44 @@ println!("{} vectors, {:.1} % valid", field.len(), 100.0 * field.valid_share());
 
 With your own images, start with the [guide](docs/guide.md). `pivrust suggest a.tif b.tif` and **Suggest settings** in the app
 look at them and propose settings.
+
+## Use it with a coding agent
+
+pivrust is made to be built into other programs, also by agents such as Claude Code, Codex, Cursor or Copilot. Give yours the
+[skill](skills/pivrust/SKILL.md):
+
+```sh
+npx skills add Ixiandesign/pivrust --skill pivrust
+```
+
+or copy the folder `skills/pivrust` into `.claude/skills` (Claude Code) or `.agents/skills` (Codex, Cursor, Copilot) of your project. Then
+ask, for example:
+
+> Add PIV to this program with pivrust. The camera gives 12-bit frames of 2048 × 1024 px, two per measurement. I need the velocity in mm/s.
+
+| What helps an agent | Where |
+| --- | --- |
+| Steps from an empty project to tested vectors, each with a check that it is done | [The skill](skills/pivrust/SKILL.md) |
+| A guide that comes with every version of the crate. Its Rust code is compiled and run with our tests, so it does not go stale | [`pivrust::guide`](https://docs.rs/pivrust/latest/pivrust/guide/), also in the crate as `src/guide.md` |
+| A test with a known displacement, which shows swapped axes, a wrong sign or a wrong row length | [Section 5 of the guide](https://docs.rs/pivrust/latest/pivrust/guide/#5-test-the-integration-with-a-known-displacement) |
+| JSON from every command, JSON errors that name the accepted values, fixed exit codes, nothing overwritten unasked | [Command line](crates/pivrust-cli/README.md#for-scripts-and-agents) |
+| Instructions for changing pivrust itself | [AGENTS.md](AGENTS.md) |
+
+## All in Rust
+
+The library, the command line and the app are Rust throughout, from reading the images to the Fourier transform and the window. So are the
+packages that they are built from. The only C inside is the runtime of the operating system, which every Rust program uses. For you that means:
+
+- **Nothing else to install.** No Python, no MATLAB, no toolbox. The command line is one file of 10 MB.
+- **One line to add it** to a Rust program, `cargo add pivrust`, with no C library to find or build.
+- **All processor cores in one process.** With 16 threads on 10 cores pivrust is seven times as fast as with one thread, and the results stay the
+  same to the last digit.
+- **Fewer hidden faults.** The compiler rules out most memory errors and data races. The exceptions are marked `unsafe`: vector
+  instructions and matrix products in five files of the library. The command line and the app have none.
+- **An agent finds many of its own mistakes**, because wrong types and forgotten errors show when it builds, not in your results.
+
+Rust does not make it the fastest by itself: PaIRS and PIVTOOLs, with compiled parts of their own, are as fast or faster. Not in
+Rust are the scripts that run the programs we compare it with.
 
 ## What it does
 
@@ -110,6 +149,7 @@ Where pivrust loses, there is a [plan](docs/design/0004-benchmarks.md) to catch 
 - [The app](docs/app.md), [the command line](crates/pivrust-cli/README.md), [the library](https://docs.rs/pivrust)
 - [Methods](docs/methods.md): what is calculated, with the papers it comes from
 - [Validation](docs/validation.md): is it right?
+- [Guide for developers and coding agents](https://docs.rs/pivrust/latest/pivrust/guide/): building pivrust into another program
 - [Benchmarks](docs/benchmarks.md): how it compares with eight other open PIV programs, in accuracy and speed
 - [Design decisions](docs/design), [how to contribute](CONTRIBUTING.md), [changes](CHANGELOG.md)
 

@@ -114,10 +114,12 @@ Existing results are never replaced unless `--force` is given.
 
 ## For scripts and agents
 
-- `--json` prints one JSON document on standard output; errors become `{"error": …}` on standard error.
+- `--json` prints one JSON document on standard output; errors, wrong options included, become `{"error": …, "code": …}` on standard error.
 - Exit codes: `0` done, `1` a file or an analysis failed, `2` wrong usage or settings, `130` interrupted.
 - `--quiet` prints errors only. `--threads N` limits the processor cores; results do not depend on it.
 - `pivrust config` prints every setting with its default, and `pivrust config --check FILE` tests a recipe without images.
+- [Calling it from Python](https://docs.rs/pivrust/latest/pivrust/guide/#from-another-language) and other languages, and a
+  [skill](https://github.com/Ixiandesign/pivrust/blob/main/skills/pivrust/SKILL.md) that teaches an agent all of this.
 
 ## Accuracy
 

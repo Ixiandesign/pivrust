@@ -19,6 +19,7 @@ First release: a library, a command line and an app for two-dimensional PIV.
 - Analysis of shear zones and slip lines in metal cutting
 - Validation on open images, next to PIVlab and OpenPIV
 - Benchmarks of accuracy and speed against eight other open programs
+- For coding agents: a skill, a guide in the crate whose code is tested, JSON output and JSON errors from the command line
 
 Known limits:
 

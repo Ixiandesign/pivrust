@@ -92,8 +92,26 @@ fn execute(cli: &Cli) -> Result<Report, Failure> {
     }
 }
 
+/// The arguments, or why they make no sense. A program that asks for JSON gets that as JSON, too.
+fn arguments() -> Result<Cli, Failure> {
+    let json = std::env::args_os().skip(1).take_while(|a| a != "--").any(|a| a == "--json");
+    Cli::try_parse().map_err(|e| {
+        if !(json && e.use_stderr()) {
+            e.exit(); // prints the error or the help
+        }
+        let text = e.render().to_string();
+        Failure::usage(text.trim_start_matches("error: ").trim_end())
+    })
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = match arguments() {
+        Ok(cli) => cli,
+        Err(failure) => {
+            failure.print(true);
+            return ExitCode::from(failure.code);
+        }
+    };
     match execute(&cli) {
         Ok(report) => {
             report.print(cli.json, cli.quiet);

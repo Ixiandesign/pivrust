@@ -18,6 +18,8 @@ else is better. The scripts and commands that repeat everything are in [`benchma
   weights (`weighting = "gaussian"`).
 - **It is fast, but not the fastest.** `fast` takes 26 ms for a pair of 1 megapixel, like PIVTOOLs and the fastest level of PaIRS, which make 12 % smaller
   errors. `default` takes 71 ms, against 56 and 80 ms for the levels of PaIRS that come closest in accuracy.
+- **It is all Rust and ready for coding agents.** One program file or one line in `Cargo.toml` is all that a project needs. None of the other eight
+  programs is written in one compiled language throughout. See [All in Rust](#all-in-rust) and [For coding agents](#for-coding-agents).
 - **Its optical flow** makes the same errors as PIVlab's on 8 of 9 kinds of images, 10 % larger ones on the standard images, and takes a fifth of its time.
 
 Every program at its best setting for each kind of image, geometric means:
@@ -58,19 +60,50 @@ Three presets cover most uses. They differ in care, not in kind:
 Besides, pivrust has ensemble correlation for steady flows with few particles, wavelet optical flow with a vector at every pixel, image filters and masks,
 derived quantities and turbulence statistics, and files for NumPy, MATLAB, ParaView, Tecplot and NetCDF.
 
+### All in Rust
+
+The library, the command line and the app are Rust throughout, and so are the packages that they are built from, about 140 for the command line. A search of
+all their files found no C, C++, Fortran or assembler code that is compiled into the programs, on Windows or on Linux. The only C inside is the runtime of the
+operating system, which every Rust program uses. What follows from that, and what does not:
+
+| Benefit | How far it goes |
+| --- | --- |
+| **Nothing else to install** | The command line is one file of 10 MB, the app one of 24 MB. The others need Python or MATLAB, and those for graphics cards CUDA as well |
+| **Easy to build in** | `cargo add pivrust` in a Rust program. Other languages start the command line as a process; there is no published Python package |
+| **All cores in one process** | 16 threads make it seven times as fast. In one process PaIRS gets three times, OpenPIV less than twice as fast; both do better with [many processes](#speed) |
+| **The same digits on any number of threads** | A test checks it. Between operating systems the last digit may differ |
+| **Fewer hidden faults** | The compiler rules out most memory errors and data races. The exceptions are marked `unsafe`, in five files of the library, for vector instructions and matrix products |
+| **Speed** | Not from the language alone. PaIRS and PIVTOOLs have compiled parts, too, and are [as fast or faster](#speed) |
+
+Not in Rust are the scripts that run the other programs for this comparison. The program that repeats the validation, which is not published, downloads its images with an
+encryption library that contains C.
+
+### For coding agents
+
+Many programs are now extended with the help of coding agents, so pivrust is made for them, too:
+
+- **A [skill](../skills/pivrust/SKILL.md)** leads an agent from an empty project to tested vectors. Each step says when it is done.
+- **A [guide](https://docs.rs/pivrust/latest/pivrust/guide/)** comes with every version of the crate. Its Rust code is compiled and run with our tests.
+- **A test with a known displacement** stands in the guide. We made four typical mistakes on purpose: images swapped, width and height swapped, picture transposed, wrong
+  row length. The test found each of them.
+- **The command line answers in JSON**, errors included, and names the values that it would accept.
+
+The guide was tried in a new Rust project and from Python, but only by those who wrote it. How well other agents do with it has not been measured, and the other
+programs were not examined for this.
+
 ## Similar tools
 
-| Program | Version | Licence | Method |
-| --- | --- | --- | --- |
-| pivrust | 0.1.0 | MIT or Apache-2.0 | Correlation in several passes with deformed windows; optical flow |
-| [PaIRS-UniNa](https://doi.org/10.55037/lxlaser.21st.120) | 0.2.12 | LGPL-3.0 | The same, with weighted windows and up to 10 repeated passes |
-| [PIVlab](https://doi.org/10.5334/jors.334) | 3.14.1 | MIT, needs MATLAB | The same; optical flow |
-| [PIVTOOLs](https://doi.org/10.1016/j.softx.2026.102967) | 0.7.0 | GPL-3.0 | The same; ensemble correlation with Reynolds stresses |
-| [OpenPIV](https://github.com/OpenPIV/openpiv-python) | 0.27.1 with its Rust backend | GPL-3.0 | The same |
-| [OpenPIV-Python-GPU](https://github.com/ali-sh-96/openpiv-python-gpu) | d50d505 | GPL-3.0 | The same, on Nvidia graphics cards |
-| [TorchPIV](https://doi.org/10.1016/j.cpc.2023.109009) | 0.1.18 | MIT | Several passes, windows shifted by whole or part pixels, on graphics cards or the processor |
-| [fluidimage](https://foss.heptapod.net/fluiddyn/fluidimage) | 0.5.5 | BSD-3-Clause | Several passes, windows shifted |
-| [ffpiv](https://github.com/localdevices/ffpiv) | 0.2.1 | AGPL-3.0 | One pass |
+| Program | Version | Licence | Written in | Method |
+| --- | --- | --- | --- | --- |
+| pivrust | 0.1.0 | MIT or Apache-2.0 | Rust | Correlation in several passes with deformed windows; optical flow |
+| [PaIRS-UniNa](https://doi.org/10.55037/lxlaser.21st.120) | 0.2.12 | LGPL-3.0 | Python, compiled core | The same, with weighted windows and up to 10 repeated passes |
+| [PIVlab](https://doi.org/10.5334/jors.334) | 3.14.1 | MIT, needs MATLAB | MATLAB | The same; optical flow |
+| [PIVTOOLs](https://doi.org/10.1016/j.softx.2026.102967) | 0.7.0 | GPL-3.0 | Python, C | The same; ensemble correlation with Reynolds stresses |
+| [OpenPIV](https://github.com/OpenPIV/openpiv-python) | 0.27.1 with its Rust backend | GPL-3.0 | Python, Rust | The same |
+| [OpenPIV-Python-GPU](https://github.com/ali-sh-96/openpiv-python-gpu) | d50d505 | GPL-3.0 | Python with CuPy | The same, on Nvidia graphics cards |
+| [TorchPIV](https://doi.org/10.1016/j.cpc.2023.109009) | 0.1.18 | MIT | Python with PyTorch | Several passes, windows shifted by whole or part pixels, on graphics cards or the processor |
+| [fluidimage](https://foss.heptapod.net/fluiddyn/fluidimage) | 0.5.5 | BSD-3-Clause | Python, partly compiled | Several passes, windows shifted |
+| [ffpiv](https://github.com/localdevices/ffpiv) | 0.2.1 | AGPL-3.0 | Python with Numba | One pass |
 
 What each offers beyond correlating image pairs, as found in the files of these versions. A dash means that none was found:
 

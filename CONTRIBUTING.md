@@ -24,6 +24,7 @@ cargo run --release -p pivrust-validation             # downloads 290 MB the fir
 | `crates/pivrust-validation` | The studies on open data; writes `docs/validation.md` |
 | `benchmarks` | Scripts that run pivrust and eight other programs on the same images; they write the tables of `docs/benchmarks.md` and `README.md` |
 | `bindings/python` | A thin Python module over some functions, not published. `cargo` leaves it out unless asked with `-p` |
+| `skills/pivrust` | What a coding agent reads to build pivrust into another program; `AGENTS.md` is for changing pivrust |
 | `docs/design` | Why things are as they are |
 
 ## Rules

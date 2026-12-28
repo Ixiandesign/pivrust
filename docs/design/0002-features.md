@@ -4,7 +4,9 @@ Date: 2026-12-23. Status: accepted. Everything marked "build" or "keep" is in ve
 
 Tools reviewed: PIVlab 3.14 (MATLAB, MIT), OpenPIV-python 0.25 (GPL), PIVTOOLs (GPL), FluidImage (BSD), JPIV, Prana
 (GPL), ffpiv (AGPL), TorchPIV (MIT). Commercial packages (DaVis, DynamicStudio, Insight 4G, PIVview) were not surveyed
-systematically. PaIRS and OpenPIV-Python-GPU came later, with the [benchmarks](../benchmarks.md); what follows from them is on [page 4](0004-benchmarks.md).
+systematically. PaIRS and OpenPIV-Python-GPU were added later, with the [benchmarks](../benchmarks.md). [Page 4](0004-benchmarks.md) covers what they led to.
+
+"Imported code" is the code that existed before this repository.
 
 | Feature | Where it exists | In the imported code | Decision |
 |---|---|---|---|

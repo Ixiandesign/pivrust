@@ -17,11 +17,11 @@ fn main() -> eframe::Result {
     let window =
         eframe::egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size(SMALLEST);
     let options =
-        eframe::NativeOptions { viewport: window.with_title("PIVRust").with_icon(icon), ..Default::default() };
+        eframe::NativeOptions { viewport: window.with_title("pivrust").with_icon(icon), ..Default::default() };
     // images and settings files can be given on the command line, as when they are opened with the program
     let paths: Vec<std::path::PathBuf> = std::env::args_os().skip(1).map(Into::into).collect();
     eframe::run_native(
-        "PIVRust",
+        "pivrust",
         options,
         Box::new(move |cc| {
             let mut app = app::App::new(&cc.egui_ctx);

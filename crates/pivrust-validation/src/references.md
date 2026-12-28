@@ -4,7 +4,8 @@ Data:
 
 - 3rd and 4th International PIV Challenge, cases A4 and F: [pivchallenge.org](http://www.pivchallenge.org/). No licence is
   stated, so the images are downloaded when needed and are not part of this repository.
-- Standard images of the Visualization Society of Japan: [vsj.jp/~pivstd](http://www.vsj.jp/~pivstd/). Likewise.
+- Standard images of the Visualization Society of Japan: [vsj.jp/~pivstd](http://www.vsj.jp/~pivstd/). No
+  licence is stated here either, so the same applies.
 - Neal D. R., Sciacchitano A., Smith B. L., Scarano F.: collaborative framework for PIV uncertainty quantification, the
   experimental database. 4TU.ResearchData, CC0. [doi:10.4121/13663376](https://doi.org/10.4121/13663376)
 - Thielicke W.: test cases for the 2021 PIVlab paper. figshare, no licence stated; only the parameters and the published

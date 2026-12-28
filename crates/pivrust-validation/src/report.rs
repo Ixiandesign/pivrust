@@ -58,7 +58,7 @@ macro_rules! row {
 /// The report as Markdown. Charts are expected in the folder `charts` beside it.
 pub fn markdown(intro: &str, sections: &[Section], references: &str) -> String {
     let mut s = String::from(intro);
-    s.push_str("\n## Limits\n\nEvery run of the validation compares these numbers with their limits and fails if one is broken.\n\n");
+    s.push_str("\n## Limits\n\nEvery run of the validation compares these numbers with their limits and fails if one of them is exceeded.\n\n");
     s.push_str("| Study | Number | Result | Limit |\n| --- | --- | ---: | ---: |\n");
     for section in sections {
         for check in &section.checks {

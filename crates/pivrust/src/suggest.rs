@@ -88,20 +88,20 @@ pub fn suggest(first: &Image, second: &Image) -> Result<Suggestion> {
     }
     if diameter > 7.0 {
         notes.push(format!(
-            "The particle images are {diameter:.1} px wide. Smaller ones, 2 to 4 px, would be located more exactly."
+            "The particle images are {diameter:.1} px wide. Smaller ones, of 2 to 4 px, would give smaller errors."
         ));
     }
     if accepted < 0.8 {
         notes.push(format!(
-            "Only {:.0} % of the vectors passed the checks in a quick analysis. Look for reflections, particles that leave the light sheet, or a pulse separation that is too long.",
+            "Only {:.0} % of the vectors passed the checks in a quick analysis. Look for reflections, particles that leave the light sheet, or too much time between the two images.",
             100.0 * accepted
         ));
     }
     if largest < 1.0 {
-        notes.push(format!("Nothing moves more than {largest:.2} px. A longer pulse separation, for 5 to 10 px, would lower the relative error."));
+        notes.push(format!("Nothing moves more than {largest:.2} px. With more time between the images, for displacements of 5 to 10 px, the relative error would be smaller."));
     }
     if (last * last) as f64 * density < 0.6 * PARTICLES {
-        notes.push("The seeding is thin for the size of the image. Average many pairs with the ensemble method if the flow is steady.".into());
+        notes.push("There are few particles in the images. If the flow is steady, combine many pairs with ensemble correlation.".into());
     }
     Ok(Suggestion { settings, density, particle_diameter: diameter, largest_displacement: largest, notes })
 }

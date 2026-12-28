@@ -26,6 +26,16 @@ pub struct Roi {
     pub height: usize,
 }
 
+impl Roi {
+    /// Whether it holds a pixel and lies inside an image of this size.
+    pub(crate) fn fits(self, width: usize, height: usize) -> bool {
+        let inside = |start: usize, length: usize, side: usize| {
+            length > 0 && start.checked_add(length).is_some_and(|end| end <= side)
+        };
+        inside(self.x, self.width, width) && inside(self.y, self.height, height)
+    }
+}
+
 impl Image {
     /// An image from its rows, one after the other.
     ///
@@ -104,7 +114,7 @@ impl Image {
     /// # Errors
     /// If the region is empty or reaches outside the image.
     pub fn crop(&self, roi: Roi) -> Result<Self> {
-        if roi.width == 0 || roi.height == 0 || roi.x + roi.width > self.width || roi.y + roi.height > self.height {
+        if !roi.fits(self.width, self.height) {
             return Err(Error::Size(format!(
                 "the region {roi:?} is outside the {} x {} image",
                 self.width, self.height

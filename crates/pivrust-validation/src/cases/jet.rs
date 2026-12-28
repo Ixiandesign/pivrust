@@ -114,22 +114,31 @@ pub fn all(store: &Store) -> Result<Section, Box<dyn Error>> {
         title: "Photographs of an air jet",
         blocks: vec![
             Block::Text(format!(
-                "Neal et al. (2015) photographed the same air jet with two PIV systems at once. The second had almost four times as \
-                 many pixels per mm and averaged over five image pairs, so its error is several times smaller and it can stand for \
-                 the truth. The images were made for judging claimed uncertainties (Sciacchitano et al. 2015) and are free to use \
-                 (CC0, 4TU.ResearchData, doi:10.4121/13663376). Shown are {} pairs of two series near the end of the jet's \
-                 calm core, where vortices roll up at its edges and the air moves up to 4 px between two images. The particle images \
-                 are only about 1.5 px wide. The light sheet ends inside the image; windows that reach beyond it are left out.",
+                "Neal et al. (2015) photographed the same air jet with two PIV systems at the same time. The second \
+                 system had almost four times as many pixels per mm and averaged over five image pairs. Its error is \
+                 several times smaller, so it can serve as the truth. The images were made to test how well programs \
+                 estimate their uncertainty (Sciacchitano et al. 2015) and are free to use (CC0, 4TU.ResearchData, \
+                 doi:10.4121/13663376). The table shows {} pairs of two series near the end of the calm core of the \
+                 jet. There, vortices roll up at its edges, and the air moves up to 4 px between two images. The \
+                 particle images are only about 1.5 px wide. The light sheet ends inside the image, and windows that \
+                 reach beyond it are left out.",
                 PAIRS.len()
             )),
             Block::Table {
-                head: row!["Series and analysis", "Rms difference [px]", "Claimed uncertainty [px]", "Within 1 σ (68 %)", "Within 2 σ (95 %)"],
+                head: row![
+                    "Series and analysis",
+                    "Rms difference [px]",
+                    "Reported uncertainty [px]",
+                    "Within 1 σ (68 %)",
+                    "Within 2 σ (95 %)"
+                ],
                 rows,
             },
             Block::Text(
-                "The difference contains the error of the reference and the small structures that a window of 32 px, almost half \
-                 as wide as the jet, cannot resolve. The claimed uncertainty knows about neither, and not about peak locking. It is \
-                 therefore too small here: **treat it as the random part of the error, not as all of it**."
+                "The difference includes the error of the reference. It also includes small structures that a window \
+                 of 32 px, almost half as wide as the jet, cannot resolve. The reported uncertainty covers neither of \
+                 these, nor does it cover peak locking, so it is too small here. **Treat it as the random part of the \
+                 error, not as the whole error.**"
                     .into(),
             ),
         ],

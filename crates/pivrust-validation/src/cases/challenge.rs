@@ -72,22 +72,24 @@ pub fn case_f(store: &Store) -> Outcome {
         title: "Photographs of a rotating disc",
         blocks: vec![
             Block::Text(
-                "Case F of the 4th International PIV Challenge (Kähler et al. 2016): two photographs of a disc with particles \
-                 that turns by 10π/9 rad/s, 4 ms apart. The camera, its noise and its pixels are real, and the displacement, up to \
-                 7 px, is known everywhere. As in the paper, the centre is fitted, and vectors within 32 to 992 px count. \
-                 `u` is the same all along a row, so its mean deviation in a row is the **bias** and its standard deviation there \
-                 the **scatter**. The paper reports a scatter of 0.05 to 0.1 px for its participants with their own settings, \
-                 several with windows of similar size. Every program finds a vector everywhere."
+                "Case F of the 4th International PIV Challenge (Kähler et al. 2016) consists of two photographs of a \
+                 disc covered with particles. The disc turns by 10π/9 rad/s, and the photographs were taken 4 ms \
+                 apart. The camera, its noise and its pixels are real, and the displacement of up to 7 px is known \
+                 everywhere. As in the paper, the centre is fitted, and only vectors within 32 to 992 px count. The \
+                 true `u` is constant along a row. The mean deviation in a row is therefore the **bias**, and the \
+                 standard deviation there is the **scatter**. The participants in the paper reached a scatter of 0.05 \
+                 to 0.1 px with their own settings, several of them with windows of similar size. All programs in the \
+                 table found a vector at every point."
                     .into(),
             ),
             Block::Table {
-                head: row!["Analysis", "Rms error [px]", "Bias of u [px]", "Scatter of u [px]", "Claimed uncertainty [px]", "Centre x, y [px]", "Time"],
+                head: row!["Analysis", "Rms error [px]", "Bias of u [px]", "Scatter of u [px]", "Reported uncertainty [px]", "Centre x, y [px]", "Time"],
                 rows,
             },
             Block::Text(
-                "All rows end with windows of 32 px every 16 px. The bias comes mostly from how images are read between pixels when \
-                 windows are deformed. Astarita and Cardone (2005) give the largest bias of several methods on synthetic images; the \
-                 order is the same here:"
+                "All rows end with windows of 32 px, placed every 16 px. Most of the bias comes from the interpolation \
+                 of the images when the windows are deformed. Astarita and Cardone (2005) give the largest bias of \
+                 several interpolation methods on synthetic images. The order is the same here:"
                     .into(),
             ),
             Block::Table {
@@ -99,7 +101,7 @@ pub fn case_f(store: &Store) -> Outcome {
             Check::new("rms error, default [px]", found[1].rms, Limit::AtMost(0.045)),
             Check::new("bias, default [px]", found[1].bias, Limit::AtMost(0.008)),
             Check::new("rms error, accurate [px]", found[2].rms, Limit::AtMost(0.04)),
-            Check::new("claimed uncertainty over scatter, default", found[1].claimed / found[1].scatter, Limit::AtLeast(0.75)),
+            Check::new("reported uncertainty over scatter, default", found[1].claimed / found[1].scatter, Limit::AtLeast(0.75)),
         ],
     })
 }
@@ -207,37 +209,52 @@ pub fn case_a4(store: &Store) -> Outcome {
         title: "The smallest structures",
         blocks: vec![
             Block::Text(format!(
-                "Case A4 of the 3rd International PIV Challenge (Stanislas et al. 2008) contains waves of 20 to 400 px in one \
-                 image. Windows average over them, so an analysis sees only a part of the amplitude of short waves. The paper calls the \
-                 wavelength at which 90 % are left the **cut-off**. It finds 22, 27, 28, 29 and 32 px for the best five of its \
-                 participants, with iterative window deformation like here, 33 to 56 px for most others, and over 100 px for the last \
-                 two.\n\nThe true field was not published in numbers. The wavelengths are in the paper, and the amplitudes were read from \
-                 the images by matching each half period as a whole, without windows. They are whole tenths of a pixel to within {}.",
+                "Case A4 of the 3rd International PIV Challenge (Stanislas et al. 2008) contains waves of 20 to 400 px \
+                 in one image. A window averages over the waves inside it, so an analysis shows only part of the \
+                 amplitude of short waves. The paper defines the **cut-off** as the wavelength at which 90 % of the \
+                 amplitude remains. The best five participants, who used iterative window deformation as pivrust does, \
+                 reached 22, 27, 28, 29 and 32 px. Most others reached 33 to 56 px, and the last two over 100 \
+                 px.\n\nThe true field was not published as numbers. The wavelengths are given in the paper. The \
+                 amplitudes were read from the images by matching each half period as a whole, without windows. They \
+                 are multiples of 0.1 px to within {}.",
                 percent(largest)
             )),
             Block::Chart(
                 "resolution",
                 "Share of the amplitude that is seen against wavelength".into(),
                 Chart {
-                    x: Axis { label: "wavelength [px]", ticks: vec![20.0, 30.0, 40.0, 60.0, 100.0, 200.0, 400.0], ratio: true },
-                    y: Axis { label: "share of the amplitude seen", ticks: vec![-0.8, -0.4, 0.0, 0.4, 0.8, 1.2], ratio: false },
+                    x: Axis {
+                        label: "wavelength [px]",
+                        ticks: vec![20.0, 30.0, 40.0, 60.0, 100.0, 200.0, 400.0],
+                        ratio: true,
+                    },
+                    y: Axis {
+                        label: "share of the amplitude seen",
+                        ticks: vec![-0.8, -0.4, 0.0, 0.4, 0.8, 1.2],
+                        ratio: false,
+                    },
                     lines,
                     levels: vec![(0.9, "cut-off, 90 %".into())],
                 },
             ),
             Block::Text(
-                "The cut-off in px, and in brackets the scatter in px averaged over all wavelengths, for three blocks of the \
-                 image. A vector every 4 px unless stated:"
+                "The table gives the cut-off in px and, in brackets, the scatter in px averaged over all wavelengths. \
+                 The columns are three blocks of the image. Vectors are 4 px apart unless stated otherwise:"
                     .into(),
             ),
-            Block::Table { head: row!["Analysis", "Clean", "3 % noise, 20 % lost", "3 % noise, 60 % lost"], rows: table },
+            Block::Table {
+                head: row!["Analysis", "Clean", "3 % noise, 20 % lost", "3 % noise, 60 % lost"],
+                rows: table,
+            },
             Block::Text(format!(
-                "Smaller windows and Gaussian weights resolve more, but scatter more when many particles are lost. Uniform windows \
-                 show waves a little shorter than themselves **upside down** (below 0 in the chart), as an average over one \
-                 to two waves does; Gaussian weights do not. If you expect structures smaller than the window, use Gaussian weights or \
-                 smaller windows. In a fourth block the \
-                 particle images are 0.6 px wide. There displacements lock to whole pixels: waves of 110 px with an amplitude of \
-                 1.6 px come out {locked:.2} times as high. Blurring the images softens this at best; record larger particle images."
+                "Smaller windows and Gaussian weights resolve smaller structures, but they scatter more when many \
+                 particles are lost. With uniform windows, waves a little shorter than the window appear **upside \
+                 down** (below 0 in the chart). This happens whenever an average covers one to two waves. It does not \
+                 happen with Gaussian weights. If you expect structures smaller than the window, use Gaussian weights \
+                 or smaller windows.\n\nIn a fourth block, the particle images are only 0.6 px wide, and displacements \
+                 lock to whole pixels. Waves of 110 px with an amplitude of 1.6 px come out {locked:.2} times as high \
+                 as they are. Blurring the images only softens this effect, so it is better to record larger particle \
+                 images."
             )),
         ],
         checks: vec![

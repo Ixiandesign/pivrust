@@ -77,7 +77,7 @@ impl Tool {
             (Self::Corners, icon::CROP, "Straighten", "Click the four corners of a rectangle that is seen at an angle"),
             (Self::Scale, icon::RULER, "Scale", "Drag along something of known length to set the scale"),
             (Self::Profile, icon::CHART_LINE, "Profile", "Drag a line to plot the values along it"),
-            (Self::Reject, icon::ERASER, "Reject", "Click a vector to throw it out"),
+            (Self::Reject, icon::ERASER, "Reject", "Click a vector to remove it"),
         ]
     };
 }

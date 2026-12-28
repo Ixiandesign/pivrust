@@ -11,7 +11,7 @@ use pivrust::VectorField;
 use serde_json::{json, Value};
 
 use crate::args::{self, BackgroundName};
-use crate::output::{may_write, name, short, summary, summary_line, value, Failure, Report};
+use crate::output::{differ, may_write, name, short, summary, summary_line, value, Failure, Report};
 use crate::recipe;
 
 #[derive(clap::Args)]
@@ -22,13 +22,13 @@ pub struct Preprocess {
     /// Folder for the prepared images
     #[arg(long, short, value_name = "FOLDER")]
     output: PathBuf,
-    /// Take background, steps and rectification from this recipe
+    /// Take background, steps and rectification from this settings file
     #[arg(long, short, value_name = "FILE")]
     config: Option<PathBuf>,
     /// Subtract the background of the series, separately for first and second images
     #[arg(long, value_enum)]
     background: Option<BackgroundName>,
-    /// The images are a film; all share one background
+    /// The images are a film, so all of them share one background
     #[arg(long)]
     film: bool,
     /// clahe[=TILE:CLIP], high-pass[=SIGMA], cap[=DEVIATIONS], wiener[=SIZE], blur[=SIGMA], median[=SIZE],
@@ -59,10 +59,14 @@ impl Preprocess {
         config.mask = Default::default();
         let frames = Frames::open(&args::expand(&self.images)?)?;
         if config.pairing == Pairing::Pairs && config.background.is_some() && frames.len() % 2 == 1 {
-            return Err(Failure::usage(format!("{} images are no pairs; is this a --film?", frames.len())));
+            return Err(Failure::usage(format!(
+                "{} images cannot be split into pairs; add --film if they are a film",
+                frames.len()
+            )));
         }
         let files: Vec<PathBuf> =
             (0..frames.len()).map(|k| self.output.join(format!("{}.png", frames.name(k)))).collect();
+        differ((0..files.len()).map(|k| (frames.path(k), files[k].as_path())))?;
         may_write(files.iter().map(PathBuf::as_path), self.force)?;
         let shared = Shared::new(&config, &frames, &config.pairing.pairs(frames.len()))?;
         let depth = if self.eight_bit { Depth::Eight } else { Depth::Sixteen };
@@ -98,7 +102,8 @@ fn parse_flow(text: &str) -> Result<Flow, String> {
     let known = "choose from uniform=U:V, rotation=ANGLE, shear=RATE, sinusoid=AMPLITUDE:WAVELENGTH, \
                  taylor-green=AMPLITUDE:WAVELENGTH, rankine=PEAK:RADIUS and lamb-oseen=CIRCULATION:CORE";
     let (name, values) = text.split_once('=').ok_or(known)?;
-    let values: Vec<f64> = values.split(':').filter_map(|v| v.parse().ok()).collect();
+    let number = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+    let values: Vec<f64> = values.split(':').map(number).collect::<Option<_>>().ok_or(known)?;
     match (name, &values[..]) {
         ("uniform", [u, v]) => Ok(Flow::Uniform(*u, *v)),
         ("rotation", [angle]) => Ok(Flow::Rotation(*angle)),
@@ -269,6 +274,7 @@ mod tests {
     fn flows_are_read_and_centred() {
         assert_eq!(parse_flow("uniform=1:-2"), Ok(Flow::Uniform(1.0, -2.0)));
         assert!(parse_flow("uniform=1").is_err() && parse_flow("storm=1").unwrap_err().contains("rankine"));
+        assert!(parse_flow("uniform=1:x:2").is_err() && parse_flow("shear=0.1:").is_err());
         assert_eq!(Flow::Rotation(0.1).at((101, 101), 50.0, 50.0), (0.0, 0.0));
     }
 }

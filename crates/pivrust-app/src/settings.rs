@@ -119,7 +119,7 @@ fn images(ui: &mut Ui, session: &mut Session) {
             let options = [
                 (Pairing::Pairs, "1–2, 3–4", "Double exposures: every image belongs to one pair"),
                 (Pairing::Successive, "1–2, 2–3", "A film: each image with the next one"),
-                (Pairing::Reference, "1–2, 1–3", "Everything against the first image"),
+                (Pairing::Reference, "1–2, 1–3", "Every image against the first"),
                 (Pairing::Skip(skip), "1–(1+n), 2–(2+n)", "A film of a slow flow: skip images in between"),
             ];
             choose(ui, "Compare", &mut session.config.pairing, &options);
@@ -168,7 +168,7 @@ fn prepare(ui: &mut Ui, session: &mut Session, view: &mut View) {
         n => format!("{n} steps"),
     };
     section(ui, "Prepare images", &summary, false, |ui| {
-        row(ui, "Background", "What stands still in the whole series can be removed", |ui| {
+        row(ui, "Background", "Removes whatever does not move during the whole series", |ui| {
             choose(ui, "Background", &mut session.config.background, &BACKGROUNDS);
         });
         let list = &mut session.config.preprocess;
@@ -429,8 +429,8 @@ fn passes(ui: &mut Ui, piv: &mut Settings) {
             let window = piv.passes.last().map_or(64.into(), |p| p.window.map(|side| (side / 4 * 2).max(8)));
             piv.passes.push(Pass::new(window, window.map(|side| side / 2)));
         }
-        let hint = "Long flat windows follow a flow that changes fast in one direction only, as along a wall";
-        if ui.checkbox(&mut apart, "Width and height apart").on_hover_text(hint).changed() && !apart {
+        let hint = "Long, flat windows suit a flow that changes quickly in one direction only, as near a wall";
+        if ui.checkbox(&mut apart, "Separate width and height").on_hover_text(hint).changed() && !apart {
             for pass in &mut piv.passes {
                 let smaller = |size: Size| size.width.min(size.height).into();
                 *pass = Pass { window: smaller(pass.window), step: smaller(pass.step) };
@@ -448,10 +448,10 @@ fn passes(ui: &mut Ui, piv: &mut Settings) {
 
 const CORRELATIONS: [(Correlation, &str, &str); 2] = [
     (Correlation::Circular, "Circular", "Fast and robust; its bias disappears over the passes"),
-    (Correlation::Linear, "Zero-padded", "Weighs every displacement alike; about four times the work"),
+    (Correlation::Linear, "Zero-padded", "Treats all displacements equally; about four times the work"),
 ];
 const WEIGHTINGS: [(Weighting, &str, &str); 2] = [
-    (Weighting::Uniform, "All alike", "Least scatter"),
+    (Weighting::Uniform, "Uniform", "Least scatter"),
     (Weighting::Gaussian, "Gaussian", "Resolves smaller structures, with more scatter"),
 ];
 const PEAKS: [(SubPixel, &str, &str); 4] = [
@@ -471,13 +471,13 @@ fn more(ui: &mut Ui, piv: &mut Settings) {
     row(ui, "Correlation", "How windows are correlated", |ui| {
         choose(ui, "Correlation", &mut piv.correlation, &CORRELATIONS);
     });
-    row(ui, "Window weight", "How the pixels of a window count", |ui| {
+    row(ui, "Window weight", "How much each pixel of a window counts", |ui| {
         choose(ui, "Window weight", &mut piv.weighting, &WEIGHTINGS);
     });
     row(ui, "Peak fit", "Finds the peak between whole pixels", |ui| {
         choose(ui, "Peak fit", &mut piv.subpixel, &PEAKS);
     });
-    row(ui, "Interpolation", "Reads images between pixels to deform windows", |ui| {
+    row(ui, "Interpolation", "Finds the brightness between pixels when windows are deformed", |ui| {
         choose(ui, "Interpolation", &mut piv.interpolation, &KERNELS);
     });
     let mut diameter = match piv.phase_filter {
@@ -489,10 +489,10 @@ fn more(ui: &mut Ui, piv: &mut Settings) {
     piv.phase_filter = diameter.map_or(PhaseFilter::Off, |diameter| PhaseFilter::Robust { diameter });
     let hint = "Largest displacement per axis that the first pass looks for. Half the window if off.";
     optional(ui, "Limit the search", hint, &mut piv.max_displacement, 16, Range(1.0, 256.0, 0.25, " px"));
-    let hint = "Multiplies the correlation with that of four shifted windows. Fewer outliers, five times the work.";
+    let hint = "Multiplies the correlation by that of four shifted windows. Fewer outliers, five times the work.";
     ui.checkbox(&mut piv.repeated_correlation, "Repeated correlation").on_hover_text(hint);
-    let hint = "Skips the peak of dirt and reflections that stand still. Not for flows that are nearly at rest.";
-    ui.checkbox(&mut piv.ignore_stationary, "Ignore what stands still").on_hover_text(hint);
+    let hint = "Skips the correlation peak of dirt and reflections that do not move. Do not use it for flows that are nearly at rest.";
+    ui.checkbox(&mut piv.ignore_stationary, "Ignore stationary objects").on_hover_text(hint);
     let hint = "Standard uncertainty of each vector from the correlation statistics";
     ui.checkbox(&mut piv.uncertainty, "Estimate uncertainty").on_hover_text(hint);
     row(ui, "Masked up to", "Windows with this share of masked pixels or more stay empty", |ui| {
@@ -638,7 +638,7 @@ fn calibration(ui: &mut Ui, session: &mut Session, view: &mut View) {
             ui.add(DragValue::new(&mut c.length_per_px).range(1e-12..=1e12).speed(speed).max_decimals(8));
             ui.text_edit_singleline(&mut c.length_unit).on_hover_text("Unit of length, such as mm");
         });
-        row(ui, "Images are apart", "Time between the two images of a pair", |ui| {
+        row(ui, "Interval", "Time between the two images of a pair", |ui| {
             let speed = c.interval * 0.005;
             ui.add(DragValue::new(&mut c.interval).range(1e-12..=1e12).speed(speed).max_decimals(8));
             ui.text_edit_singleline(&mut c.time_unit).on_hover_text("Unit of time, such as s");

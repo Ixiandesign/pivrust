@@ -156,18 +156,18 @@ pub fn range(text: &str) -> Result<[f64; 2], String> {
 
 /// `X,Y,WIDTH,HEIGHT`
 pub fn roi(text: &str) -> Result<Roi, String> {
-    let found: Vec<usize> = text.split(',').filter_map(|v| v.trim().parse().ok()).collect();
-    match found[..] {
-        [x, y, width, height] => Ok(Roi { x, y, width, height }),
+    let found: Option<Vec<usize>> = text.split(',').map(|v| v.trim().parse().ok()).collect();
+    match found.as_deref() {
+        Some(&[x, y, width, height]) => Ok(Roi { x, y, width, height }),
         _ => Err("write it like 0,0,512,256: first column, first row, width, height".into()),
     }
 }
 
 /// `WIDTHxHEIGHT`
 pub fn size(text: &str) -> Result<(usize, usize), String> {
-    let found: Vec<usize> = text.split(['x', 'X']).filter_map(|v| v.parse().ok()).collect();
-    match found[..] {
-        [width, height] => Ok((width, height)),
+    let found: Option<Vec<usize>> = text.split(['x', 'X']).map(|v| v.trim().parse().ok()).collect();
+    match found.as_deref() {
+        Some(&[width, height]) => Ok((width, height)),
         _ => Err("write it like 1024x768".into()),
     }
 }
@@ -228,7 +228,11 @@ pub fn step(text: &str) -> Result<Step, String> {
     let given: Vec<f64> = if values.is_empty() {
         Vec::new()
     } else {
-        values.split(':').map(str::parse).collect::<Result<_, _>>().map_err(|_| format!("`{values}` is no number"))?
+        values
+            .split(':')
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|_| format!("`{values}` is not a number"))?
     };
     let at = |k: usize, usual: f64| given.get(k).copied().unwrap_or(usual);
     let (step, most) = match name.replace('_', "-").as_str() {
@@ -295,6 +299,10 @@ mod tests {
         for wrong in [pass("a").is_err(), points("1").is_err(), range("1").is_err(), roi("1,2,3").is_err()] {
             assert!(wrong);
         }
+        // a mistyped number must not be passed over
+        assert!(roi("1.5,0,0,512,256").is_err() && roi("0,0,,512,256").is_err());
+        assert_eq!(size("1024x768"), Ok((1024, 768)));
+        assert!(size("1024xx768").is_err() && size("1024x768xa").is_err() && size("1024").is_err());
         assert!(pairing("skip=0").is_err() && step("blur=1:2").is_err() && smoothing("-1").is_err());
         assert!(QUANTITIES.split(", ").eq(Quantity::ALL.iter().map(|q| q.name())));
     }

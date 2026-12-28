@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: If you use this software, please cite it as below, and the papers behind the methods you used (docs/methods.md).
-title: "PIVRust: particle image velocimetry in Rust"
+title: "pivrust: particle image velocimetry in Rust"
 type: software
 abstract: >-
   A library, a command-line program and an app for two-dimensional particle image velocimetry: multi-pass and ensemble
@@ -10,6 +10,7 @@ authors:
   - family-names: Mahoney
     given-names: Kaden
 version: 0.1.0
+date-released: 2026-12-28
 license:
   - MIT
   - Apache-2.0

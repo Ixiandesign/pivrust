@@ -2,26 +2,27 @@
 
 Date: 2026-12-25. Status: proposed. Nothing on this page is in pivrust yet.
 
-The [benchmarks](../benchmarks.md) compare pivrust 0.1.0 with eight other open programs on the same images. This page takes every
-benchmark that pivrust loses, says why, and plans the remedy. The causes were measured with a trial version, not guessed.
+The [benchmarks](../benchmarks.md) compare pivrust 0.1.0 with eight other open programs on the same images. This page looks at every
+benchmark where pivrust falls behind, explains the cause and plans a fix. The causes were not guessed, but measured with a trial version.
 
 ## In short
 
-Every program ran with its documented settings, pivrust with its presets. Of 20 kinds of images pivrust has the smallest error in 4, is level with the
-best in 3, and loses 13.
+Every program ran with its documented settings, and pivrust with its presets. Of 20 kinds of images, pivrust has the smallest error for 4, is
+level with the best for 3 and is behind for 13.
 
-- pivrust loses most where the flow has **structures of the size of the last windows**: fine turbulence, short waves, small vortices.
-  There the errors of PaIRS are up to 63 % smaller. Without noise, PIVlab's errors in uniform motion are about 10 % smaller.
-- **Part of the gap is only a missing preset.** pivrust can weight its windows and repeat its last pass more often, but none of its presets does.
-  PaIRS has a level for that.
-- **The correlation is not the reason for the rest.** Two things that pivrust does between its passes are: its check for wrong vectors rejects
-  right ones, and it smooths more than it needs to.
-- **The remedy was tried.** Two fields, one with little noise and one with fine detail, are joined so that detail is
-  kept only where it exceeds the claimed uncertainty. With one setting for all images, the errors of the trial are on average 8 %
+- pivrust falls behind most for **structures as small as the last windows**: fine turbulence, short waves and small vortices.
+  There, the errors of PaIRS are up to 63 % smaller. Without noise, PIVlab's errors in uniform motion are about 10 % smaller.
+- **Part of the gap is only a missing preset.** pivrust can weight its windows and repeat its last pass more often, but no preset does
+  so. PaIRS has a level for this.
+- **The rest does not come from the correlation**, but from two things that pivrust does between passes. Its check for wrong vectors
+  also rejects right ones, and it smooths more than necessary.
+- **The fix was tried out.** It combines two fields, one with little noise and one with fine detail. The detail is kept only where
+  it exceeds the reported uncertainty. With one setting for all images, the errors of the trial are on average 8 %
   smaller than those of the *best other program at its best setting for each case*. The best preset of pivrust 0.1.0 is 42 % above that mark.
-- **pivrust is not the fastest either.** At the usual settings PaIRS takes 21 to 37 % less time. In a trial three small changes made pivrust 8 to 15 %
-  faster; more has to follow.
-- The trial for accuracy still loses four of 18 cases, by 5 to 51 %. The worst is uniform motion, where the claimed uncertainties are too small.
+- **pivrust is not the fastest either.** At the usual settings PaIRS takes 21 to 37 % less time. In a trial, three small changes made
+  pivrust 8 to 15 % faster, but this is not enough.
+- The accuracy trial is still behind in four of 18 cases, by 5 to 51 %. The worst is uniform motion, where the reported uncertainties are
+  too small.
 
 ## Causes
 
@@ -30,7 +31,7 @@ best in 3, and loses 13.
 | **The median test rejects right vectors.** Between passes a vector is replaced if it lies far from its neighbours ([Westerweel & Scarano 2005](https://doi.org/10.1007/s00348-005-0016-6)). With windows that overlap by half, the next vector is half a window away, and in a small structure it really is different | Of the vectors in waves 40 to 20 px long, 8 to 38 % are rejected. Kept, nearly all of them are right down to waves of 24 px. In turbulence 4 % are rejected, more than 90 % of them right; in the standard images 7 %, three quarters of them right | Fine turbulence, standard images, waves |
 | **The displacement is always damped between passes**, by a parabola over five grid points. That keeps repeated passes stable with plain windows ([Schrijer & Scarano 2008](https://doi.org/10.1007/s00348-008-0511-7)). Weighted windows are stable without it ([Nogueira et al. 1999](https://doi.org/10.1007/s003480050335), [Astarita 2007](https://doi.org/10.1007/s00348-007-0314-2)) | Without damping the error in the waves falls from 0.15 to 0.06 px, but in uniform motion with the most noise it rises from 0.23 to 0.32 px | The same, and the dense air jet |
 | **Repeated passes and weighted windows add noise** where there is nothing to resolve | Accurate settings with a single last pass: 0.022 px in uniform motion against 0.028 px with two repetitions | Uniform motion, only slightly |
-| **Single pairs do not see turbulence smaller than a window** | Ensemble correlation can find it from the width of the peak; pivrust reports the mean only | Reynolds stresses near walls, see [page 3](0003-pivtools.md) |
+| **Single pairs do not show turbulence smaller than a window** | Ensemble correlation can find it from the width of the peak; pivrust reports the mean only | Reynolds stresses near walls, see [page 3](0003-pivtools.md) |
 
 The [validation](../validation.md) had not shown the first cause. It measures the waves with vectors a few px apart, where neighbours
 are alike.
@@ -69,7 +70,7 @@ column to the right of it has *one* setting for all cases. Bold: as good or bett
 The two parameters of step 3 hardly matter: between 1 and 1.5 for the factor and 3 × 3 and 7 × 7 vectors for the neighbourhood, the
 average stays within 5 %.
 
-They were chosen on the images of the table, so its last column flatters them. As a check they were fixed, and then tried on
+They were chosen on the images of the table, so its last column is too optimistic. As a check, they were fixed and then tried on
 other image pairs from the same archives and on new noise. Of the other programs only PaIRS and PIVlab ran on these:
 
 <!-- unseen -->
@@ -94,7 +95,7 @@ other image pairs from the same archives and on new noise. Of the other programs
 <!-- /unseen -->
 
 The picture is the same: a clear gain in noise, about level with PaIRS in turbulence, and a loss in uniform motion and behind the step.
-In those two the trial is also worse than the presets of pivrust 0.1.0. Step 4 has to repair that before the new method becomes a preset.
+In these two cases, the trial is also worse than the presets of pivrust 0.1.0. Step 4 has to fix this before the new method becomes a preset.
 
 Other changes were tried and did not help: narrower weights, windows padded with zeros in addition to weights, a stricter median
 test, and more than three repetitions.
@@ -103,7 +104,7 @@ test, and more than three repetitions.
 
 Each step is one change, tests first, with the benchmark run before and after. Version 0.2 needs steps 0 to 4.
 
-### 0. A preset for fine structures, from what is there
+### 0. A preset for fine structures, using existing settings
 
 `piv.rs`: `Settings::high_resolution()`, the default with `weighting = "gaussian"` and `refinements = 8`; `high-resolution` in the command line, the
 app and Python. Nothing in the method changes. Against the present presets this combination has 30 to 33 % smaller errors in the fine turbulence,
@@ -114,7 +115,7 @@ uniform motion with noise its errors are about 1.7 times those of `accurate`, so
 *Tests first:* the preset shows waves of 25 px in windows of 16 px at 90 % on images without noise; the command line, the app and Python
 offer it under the same name.
 
-### 1. Keep vectors that the correlation is sure of
+### 1. Keep vectors with a clear correlation peak
 
 `validate.rs`: `Checks` gets `sure_peak_ratio` (default 2). A vector that fails only the median test stays if its highest
 correlation peak is at least that many times the second one. The ratio says how likely a peak is right
@@ -126,7 +127,7 @@ still found; in images with 20 % lost particles no more wrong vectors pass than 
 *If the ratio proves too weak* on photographs with reflections: let the neighbourhood of the test follow the coherence of the flow
 ([Masullo & Theunissen 2016](https://doi.org/10.1007/s00348-015-2110-8)).
 
-### 2. Damp only what is noise
+### 2. Smooth only the noise
 
 `piv.rs`: with weighted windows, `Predictor::new` takes the mean of the damped and the undamped displacement at each vector. The undamped
 one counts by `1 − (0.7 σ)² / d²`, not less than 0. Here `d²` is the mean squared difference between the two in the 3 × 3 vectors around
@@ -137,7 +138,7 @@ pass, which costs time; `fast` and `default` stay as they are.
 *Tests first:* a field without noise passes unchanged; a field of noise with known scatter comes out damped as now; twenty repetitions in
 uniform motion settle.
 
-### 3. Join a quiet and a sharp field
+### 3. Combine a low-noise field and a detailed field
 
 `piv.rs`: a new setting `adaptive`, used by the `accurate` preset. Two analyses run: the quiet one with plain windows,
 repeated correlation and no repeated pass, and the sharp one with weighted windows, steps 1 and 2 and three repetitions. The same rule
@@ -154,10 +155,10 @@ flow gets no overshoot.
 
 ### 4. Uncertainties that are large enough
 
-The remaining loss in uniform motion comes from here. The images have dense, clean particles, where the claimed uncertainty is
+The remaining loss in uniform motion comes from here. The images have dense, clean particles, where the reported uncertainty is
 too small, so noise is taken for detail. The factor for repeated passes (`growth`) assumes the fixed damping and must follow step 2.
 
-*Tests first:* claimed uncertainty over actual scatter between 0.8 and 1.2 in uniform motion for 5 to 60 particles per window and noise of
+*Tests first:* reported uncertainty over actual scatter between 0.8 and 1.2 in uniform motion for 5 to 60 particles per window and noise of
 0 to 20 %. The method and its limits are those of
 [Sciacchitano et al. 2015](https://doi.org/10.1088/0957-0233/26/7/074004).
 
@@ -201,12 +202,12 @@ measured. A version for graphics cards can wait: here PIVTOOLs on the processor 
 *Tests first:* the vectors stay within 0.001 px of those before the change on all images of the validation. The time is compared with the benchmark, not in a test,
 as it depends on the computer.
 
-## How to stay honest
+## How to keep the comparison honest
 
 - **One setting for all images.** No preset for a dataset, and none that recognises one.
 - **Parameters stay fixed** at the values above unless a paper or a new kind of image gives a reason. A change is judged on pairs
   that were not used to choose it.
 - **The benchmark guards the result.** Its images from the PIV Challenges, the VSJ, the air jet and PIVlab's authors are part of the validation
   already; steps 1 to 4 add their numbers there with limits, so a later change cannot undo them unnoticed.
-- **Losses stay in the report.** So does every case where a part of the method does better alone.
+- **Cases where pivrust is behind stay in the report**, and so does every case where one part of the method does better alone.
 - **No code from other programs.** PaIRS, PIVlab, OpenPIV and PIVTOOLs showed what is possible. The methods come from the papers.

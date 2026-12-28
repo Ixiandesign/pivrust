@@ -35,7 +35,7 @@
 //! | Profiles, circulation, streamlines | [`sample`] |
 //! | Plots | [`render`] |
 //! | Save results in several forms | [`export`] |
-//! | Whole series with one recipe | [`batch`], [`config`] |
+//! | Whole series with the same settings | [`batch`], [`config`] |
 //! | Images with known displacement | [`synthetic`] |
 //! | Shear zones in metal cutting | [`machining`] |
 //!

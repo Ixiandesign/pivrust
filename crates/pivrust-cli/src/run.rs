@@ -29,7 +29,7 @@ pub struct Args {
     /// Folder for the results
     #[arg(long, short, value_name = "FOLDER", default_value = "piv")]
     output: PathBuf,
-    /// Recipe with all settings, from `pivrust config` or `pivrust suggest`; the options below override it
+    /// Settings file, from `pivrust config`, `pivrust suggest` or the app; the options below override it
     #[arg(long, short, value_name = "FILE")]
     config: Option<PathBuf>,
     /// Replace existing results
@@ -119,7 +119,7 @@ impl Args {
             config.mask.image = self.mask.clone();
         }
         if let Some(mask) = &mut config.mask.image {
-            // the recipe is saved elsewhere
+            // the settings are saved elsewhere
             *mask = std::path::absolute(&*mask).unwrap_or_else(|_| mask.clone());
         }
         config.repair.fill_gaps |= self.fill;
@@ -142,7 +142,7 @@ impl Args {
         let frames = Frames::open(&args::expand(&self.images)?)?;
         let pairs = config.pairing.pairs(frames.len());
         if pairs.is_empty() {
-            return Err(Failure::failed(format!("{} image(s) give no pair", frames.len())));
+            return Err(Failure::failed(format!("no pair can be made from {} image(s)", frames.len())));
         }
         let first = frames.load(0)?;
         let (width, height) = config.rectify.as_ref().map_or((first.width(), first.height()), |r| (r.width, r.height));

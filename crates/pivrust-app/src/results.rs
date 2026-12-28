@@ -280,7 +280,7 @@ impl Results {
         });
         let derived = !matches!(self.quantity, Quantity::U | Quantity::V | Quantity::Speed | Quantity::Angle);
         if derived {
-            row(ui, "Derivative", "How velocity gradients are found", |ui| {
+            row(ui, "Derivative", "How velocity gradients are calculated", |ui| {
                 choose(ui, "Derivative", &mut self.derivative, &DERIVATIVES);
             });
         }
@@ -332,7 +332,7 @@ impl Results {
             let errors: Vec<f64> =
                 field.uncertainty_u.iter().zip(&field.uncertainty_v).map(|(u, v)| u.hypot(*v) as f64).collect();
             if let Some(error) = quantile(&errors, 0.5) {
-                let hint = "Median standard uncertainty of a vector, from the correlation statistics. Without bias.";
+                let hint = "Median standard uncertainty of the vectors, from the correlation statistics. It does not include bias.";
                 line("Uncertainty", format!("{} {}", number(error), field.units.velocity), hint);
             }
         });
@@ -470,7 +470,7 @@ impl Results {
         let ready = !session.busy() && !self.formats.is_empty();
         ui.horizontal(|ui| {
             let button = Button::new(format!("{}  Save results…", icon::FLOPPY_DISK));
-            let hint = "Pick a folder. All fields are saved, with the settings that made them.";
+            let hint = "Choose a folder for all fields and the settings behind them";
             if ui.add_enabled(ready, button).on_hover_text(hint).clicked() {
                 self.pick_and_save(session);
             }

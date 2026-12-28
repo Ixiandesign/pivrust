@@ -1,30 +1,31 @@
-# 3. What to take over from PIVTOOLs, and what not to
+# 3. What to learn from PIVTOOLs, and what not to adopt
 
-Date: 2026-12-24. Status: numbers 1 and 2 are done, the others proposed.
+Date: 2026-12-24. Status: numbers 1 and 2 are done, the others are proposed.
 
 [PIVTOOLs](https://github.com/MTT69/python-PIVTOOLs) (University of Southampton, GPL-3.0) is the newest open PIV
-program. This page compares version 0.7.0 (16 September 2026) with pivrust 0.1.0 and decides what pivrust should gain.
-The list comes from its settings, commands and modules, not from its manual alone. Its `main` branch was read too; since
-0.7.0 it has mostly changed calibration and a file format of its own recorder.
+program. This page compares version 0.7.0 (16 September 2026) with pivrust 0.1.0 and decides what to add to pivrust.
+The list is based on the settings, commands and modules of PIVTOOLs, not just on its manual. Its `main` branch was read as
+well. Since 0.7.0, it has mostly changed the calibration and the file format of its own recorder.
 
-PIVTOOLs is GPL, so none of its code may come here ([rule](../../CONTRIBUTING.md)). Everything proposed below has a
-published method to work from.
+PIVTOOLs is under the GPL, so none of its code may be copied into pivrust ([rule](../../CONTRIBUTING.md)). Everything
+proposed below is based on a published method.
 
 ## In short
 
-- **PIVTOOLs could do three things that matter and pivrust could not**: turbulence statistics from ensemble correlation,
-  stereo PIV with calibration targets, and windows that are not square. The last has been added since.
-- **Its correlation engine is no reason to change ours**: with the same windows the errors are similar, on real
-  photographs ours are smaller, and ours is faster.
-- **pivrust has things PIVTOOLs lacks**: an uncertainty for each vector, optical flow, suggested settings, nine file
+- **PIVTOOLs had three important features that pivrust lacked**: turbulence statistics from ensemble correlation, stereo PIV
+  with calibration targets, and windows that are not square. The last one has since been added to pivrust.
+- **Its correlation gives no reason to change ours.** With the same windows, the errors are similar. On real photographs, those
+  of pivrust are smaller, and pivrust was faster in this first test.
+- **pivrust has features that PIVTOOLs lacks**: an uncertainty for each vector, optical flow, suggested settings, nine file
   formats, a library to build on, and a licence that lets others use the code freely.
 
 ## Measured
 
-Both programs on the same images with windows of 64, 32, 32 and 32 px that overlap by half, all pixels weighted alike.
-PIVTOOLs ran with its own checks and the better of its two image interpolations (Lanczos). Errors are over the vectors
-that both found. These are first numbers from one computer (i5-12600KF), made with scripts that are not in the
-repository; PIVTOOLs was not tuned by people who know it well.
+Both programs analysed the same images with windows of 64, 32, 32 and 32 px that overlap by half and weight all pixels
+equally. PIVTOOLs ran with its own checks and the better of its two image interpolations (Lanczos). The errors cover the
+vectors that both programs found. These are first numbers from one computer (i5-12600KF), made with scripts that are not in
+the repository, and PIVTOOLs was not tuned by people who know it well. The [benchmarks](../benchmarks.md) were made later and
+are more thorough. There, PIVTOOLs is the faster program.
 
 | Images | pivrust, default | PIVTOOLs |
 | --- | ---: | ---: |
@@ -46,10 +47,10 @@ random step with known variances, and both programs used windows of 32 px:
 | PIVTOOLs, ensemble correlation | 0.92 | 0.23 | −0.18 |
 | Trial of the published method, 30 lines | 0.98 | 0.24 | −0.20 |
 
-A window averages over its particles, so single pairs see only fluctuations larger than the window. The ensemble sees the
-rest as a wider correlation peak. This case is the extreme one: all of its turbulence is smaller than a window, the mean
-flow is uniform and the fluctuations are Gaussian. The trial shows that the method can be written without PIVTOOLs' code;
-it says nothing yet about shear and walls.
+A window averages over its particles, so single pairs only show fluctuations larger than the window. In the ensemble, smaller
+fluctuations make the correlation peak wider. This is an extreme case: all of its turbulence is smaller than a window, the
+mean flow is uniform and the fluctuations are Gaussian. The trial shows that the method can be written without the code of
+PIVTOOLs. It says nothing yet about shear and walls.
 
 ## Differences
 
@@ -91,11 +92,11 @@ it says nothing yet about shear and walls.
 
 ### First, because they change the settings and result files
 
-Cheaper before others depend on version 0.1 than after.
+These changes are easier to make before other people depend on version 0.1.
 
 | # | What | Why | Done when |
 | --- | --- | --- | --- |
-| 1 | **Windows with their own height and width** | Flow along a wall changes quickly across it and slowly along it; the same holds for a shear zone. Long flat windows keep enough particles and still resolve it | A thin synthetic shear layer is resolved with 16 × 64 px as well as with 16 × 16 px, with less scatter; square windows give the same numbers as before |
+| 1 | **Windows with their own height and width** | Near a wall, the flow changes quickly across the wall and slowly along it. The same is true for a shear zone. Long, flat windows hold enough particles and still resolve the change | A thin synthetic shear layer is resolved with 16 × 64 px as well as with 16 × 16 px, with less scatter; square windows give the same numbers as before |
 | 2 | **Reason for each missing vector** | "Rejected" does not say whether to change the light, the windows or the checks | The files and the app name the check that failed; the share per reason appears in the summary |
 
 ### Next version: turbulence
@@ -122,22 +123,22 @@ Stereo was already planned ([decision 2](0002-features.md)). PIVTOOLs confirms t
 | 11 | Correct the position of the light sheet from the particle images | [Wieneke 2005](https://doi.org/10.1007/s00348-005-0962-z) |
 | 12 | Turn, mirror and join the fields of several cameras | – |
 
-### When somebody needs it and can send a file
+### When someone needs it and can provide a file
 
 - DaVis `.im7` and `.set`, Phantom `.cine`. A reader can only be trusted if it was tried on real recordings. Until then,
   export TIFF from the camera's program.
 - Two-level calibration targets.
 
-### Not
+### Not planned
 
 | What | Why not |
 | --- | --- |
 | Its peak fits and image interpolation | No clear gain in the measurements above |
 | Dask and Slurm | 50 pairs per second on one computer. A cluster can start one `pivrust run` per folder |
 | A web page as the interface | The app is one file without a server; the command line works over a remote connection |
-| Five ways to fill gaps | One good one is enough, and filled vectors do not count in statistics |
+| Five ways to fill gaps | One good way is enough, and filled vectors do not count in statistics |
 | Checks by divergence and vorticity | They reject real structures. The median test does this job |
-| GPU | PIVTOOLs has given up its own |
+| GPU | PIVTOOLs has dropped its own GPU version |
 | Files of its own recorder (`.pivraw`) | Used by that group only |
 
 ## Open data for the tests

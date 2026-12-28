@@ -113,11 +113,12 @@ pub fn checks(store: &Store) -> Result<Section, Box<dyn Error>> {
         title: "Finding wrong vectors",
         blocks: vec![
             Block::Text(
-                "The normalised median test compares a vector with its neighbours (Westerweel & Scarano 2005). A strict test also \
-                 rejects right vectors, mostly where the velocity has a maximum or a minimum; a lenient one keeps wrong ones. The \
-                 authors recommend a threshold of 2 with an allowed scatter of 0.1 px. The defaults of pivrust are 2.5 and 0.2 px, \
-                 chosen on synthetic images like those in the last rows. The standard images had no part in the choice. A vector \
-                 is wrong here if it is off by 1 px or more."
+                "The normalised median test compares a vector with its neighbours (Westerweel & Scarano 2005). If the \
+                 test is too strict, it also rejects right vectors, mostly where the velocity has a maximum or a \
+                 minimum. If it is too lenient, it keeps wrong ones. The authors recommend a threshold of 2 with an \
+                 allowed scatter of 0.1 px. The defaults of pivrust are 2.5 and 0.2 px. They were chosen on synthetic \
+                 images like those in the last rows, without using the standard images. In this table, a vector is \
+                 wrong if it is off by 1 px or more."
                     .into(),
             ),
             Block::Table {
@@ -176,18 +177,20 @@ pub fn all(store: &Store) -> Result<Section, Box<dyn Error>> {
         title: "Standard images",
         blocks: vec![
             Block::Text(
-                "The standard images of the Visualization Society of Japan (Okamoto et al. 2000) show a plane wall jet from a \
-                 large-eddy simulation in 256 × 256 px. In the reference case particles move by 7.5 px on average and 15 px at most; \
-                 the others change one property each. The true velocities are given every 8 px and are interpolated linearly between, \
-                 which adds to the errors below. Windows of 64, 32 and 24 px that overlap by half; for case 02 windows of 128 px come first. **Right** \
-                 is the share of all vectors that are off by less than 1 px, before any check. The error is that of the vectors \
-                 that pass the checks of pivrust, which are the same for all programs here."
+                "The standard images of the Visualization Society of Japan (Okamoto et al. 2000) have 256 × 256 px and \
+                 show a plane wall jet from a large-eddy simulation. In the reference case, particles move by 7.5 px \
+                 on average and by 15 px at most. Each of the other cases changes one property. The true velocities \
+                 are given every 8 px and are interpolated linearly in between, which adds to the errors below. The \
+                 windows are 64, 32 and 24 px and overlap by half. Case 02 starts with windows of 128 px.\n\n**Right** \
+                 is the share of all vectors that are off by less than 1 px, before any check. The error is that of \
+                 the vectors that pass the checks of pivrust, which are used for all programs here."
                     .into(),
             ),
             Block::Table { head, rows },
             Block::Text(
-                "Case 02 is beyond all three programs with these windows: particles move by up to a third of the largest window, \
-                 with strong shear. Photograph such a flow with a shorter time between the images, as in case 03."
+                "Case 02 is too difficult for all three programs with these windows, because particles move by up to a \
+                 third of the largest window and the shear is strong. For such a flow, take the two images closer \
+                 together in time, as in case 03."
                     .into(),
             ),
         ],

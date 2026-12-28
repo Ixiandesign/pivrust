@@ -73,7 +73,7 @@ pub fn write_plot(path: &Path, svg: &str) -> Result<()> {
         "svg" => write(path, svg.as_bytes()),
         #[cfg(feature = "png")]
         "png" => write(path, &crate::render::png(svg, 1.0)?),
-        _ => Err(Error::Format { path: path.display().to_string(), reason: "this is no format for plots".into() }),
+        _ => Err(Error::Format { path: path.display().to_string(), reason: "a plot must end in .svg or .png".into() }),
     }
 }
 

@@ -33,12 +33,12 @@ egui_kittest = { version = "0.38", features = ["wgpu", "eframe"] }
 winresource = "0.1"
 
 [package.metadata.packager]
-product-name = "PIVRust"
+product-name = "pivrust"
 identifier = "io.github.ixiandesign.pivrust"
 category = "Education"
 description = "Particle image velocimetry: images in, vector fields out"
 homepage = "https://github.com/Ixiandesign/pivrust"
-copyright = "PIVRust contributors, MIT or Apache-2.0"
+copyright = "pivrust contributors, MIT or Apache-2.0"
 license-file = "LICENSE-MIT"
 icons = ["assets/icon.png", "assets/icon.ico"]
 before-packaging-command = "cargo build --release -p pivrust-app -p pivrust-cli"

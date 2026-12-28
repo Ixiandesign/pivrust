@@ -15,7 +15,7 @@ use pivrust::VectorField;
 use serde_json::{json, Value};
 
 use crate::args::{self, Scale};
-use crate::output::{may_write, name, summary, summary_line, value, Failure, Report};
+use crate::output::{differ, may_write, name, summary, summary_line, value, Failure, Report};
 
 /// Where the results of a command on several fields go.
 #[derive(clap::Args)]
@@ -39,6 +39,7 @@ impl Target {
         } else {
             inputs.iter().map(|p| self.output.join(p.file_name().unwrap_or_default())).collect()
         };
+        differ(inputs.iter().zip(&paths).map(|(input, output)| (input.as_path(), output.as_path())))?;
         may_write(paths.iter().map(PathBuf::as_path), self.force)?;
         Ok(paths)
     }
@@ -295,9 +296,6 @@ pub struct Draw {
     /// Draw this image beneath
     #[arg(long, value_name = "FILE")]
     image: Option<PathBuf>,
-    /// The units of the field, to place the image beneath one that is not in px
-    #[command(flatten)]
-    scale: Scale,
     /// Leave out the arrows
     #[arg(long)]
     no_arrows: bool,
@@ -313,6 +311,9 @@ pub struct Draw {
     /// Width in px
     #[arg(long, value_name = "PX", default_value_t = 900)]
     width: usize,
+    // last, because its heading in the help also covers what follows
+    #[command(flatten)]
+    scale: Scale,
 }
 
 impl Draw {

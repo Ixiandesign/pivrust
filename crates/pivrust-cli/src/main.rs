@@ -16,8 +16,8 @@ use output::{Failure, Report};
 
 const EXAMPLES: &str = "\
 Examples:
-  pivrust suggest a.tif b.tif -o recipe.toml    look at a pair and write matching settings
-  pivrust run images/ -c recipe.toml -o out     analyse a folder of image pairs
+  pivrust suggest a.tif b.tif -o settings.toml    look at a pair and suggest settings
+  pivrust run images/ -c settings.toml -o out     analyse a folder of image pairs
   pivrust plot out/0001_a.csv -q vorticity -o plot.png
 
 Exit codes: 0 done, 1 a file or an analysis failed, 2 wrong usage or settings, 130 interrupted.";
@@ -34,7 +34,7 @@ struct Cli {
     /// Print errors only
     #[arg(long, short = 'Q', global = true)]
     quiet: bool,
-    /// Number of threads; all processor cores by default. Results do not depend on it
+    /// Number of threads [default: all processor cores]; it does not change the results
     #[arg(long, global = true, value_name = "N")]
     threads: Option<usize>,
 }
@@ -45,7 +45,7 @@ enum Command {
     Run(Box<run::Args>),
     /// Look at an image pair and suggest settings
     Suggest(recipe::Suggest),
-    /// Write a recipe with all settings, or check one
+    /// Write a settings file, or check one
     Config(recipe::Args),
     /// Prepare images: subtract the background, filter
     Preprocess(images::Preprocess),
@@ -55,14 +55,14 @@ enum Command {
     Clean(fields::Clean),
     /// Add vorticity, strain and other quantities to saved fields
     Derive(fields::Derive),
-    /// Mean flow and turbulence from several fields
+    /// Calculate mean flow and turbulence from several fields
     Stats(fields::Stats),
-    /// Values along lines and inside regions
+    /// Get values along lines and inside regions
     #[command(subcommand)]
     Extract(extract::Extract),
     /// Write a field in another format or in physical units
     Convert(fields::Convert),
-    /// Differences between two fields, for example a result and the truth
+    /// Show how much two fields differ, for example a result and the truth
     Compare(fields::Compare),
     /// Draw a field as SVG or PNG
     Plot(fields::Draw),

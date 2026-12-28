@@ -7,6 +7,7 @@ use eframe::egui::{
     ProgressBar, RichText, Slider, Spinner, Theme, Ui,
 };
 use egui_phosphor::regular as icon;
+use pivrust::batch::EXTENSIONS;
 use pivrust::config::Method;
 
 use crate::results::Results;
@@ -14,8 +15,6 @@ use crate::session::Session;
 use crate::settings;
 use crate::theme::{self, PRIMARY};
 use crate::view::{Tool, View};
-
-const IMAGES: [&str; 11] = ["tif", "tiff", "png", "bmp", "jpg", "jpeg", "pgm", "pbm", "ppm", "pnm", "gif"];
 
 pub struct App {
     pub session: Session,
@@ -98,7 +97,7 @@ impl App {
     }
 
     fn pick_images(&mut self) {
-        if let Some(files) = rfd::FileDialog::new().add_filter("Images", &IMAGES).pick_files() {
+        if let Some(files) = rfd::FileDialog::new().add_filter("Images", &EXTENSIONS).pick_files() {
             self.session.open(files);
         }
     }
@@ -125,7 +124,11 @@ impl App {
                         self.session.read_recipe(&path);
                     }
                 }
-                if ui.button("Save…").on_hover_text("For the pivrust command line and for next time").clicked() {
+                if ui
+                    .button("Save…")
+                    .on_hover_text("To use these settings again, here or on the command line")
+                    .clicked()
+                {
                     ui.close();
                     if let Some(path) = dialog().set_file_name("settings.toml").save_file() {
                         self.session.write_recipe(&path);
@@ -153,7 +156,7 @@ impl App {
             }
             let save = Button::new(format!("{}  Save results…", icon::FLOPPY_DISK));
             let ready = self.session.result_count() > 0 && !self.session.busy();
-            let hint = "All fields and the settings that made them. Formats are chosen on the right.";
+            let hint = "Saves all fields and the settings behind them. Choose the file formats on the right.";
             if ui.add_enabled(ready, save).on_hover_text(hint).clicked() {
                 self.results.pick_and_save(&mut self.session);
             }
@@ -428,17 +431,14 @@ mod tests {
         click(&mut window, p);
         let shown = app(&mut window).results.shown().unwrap();
         assert_eq!(shown.pixels.status[k], Status::Rejected);
-        assert_eq!(shown.describe(k), "rejected: taken out by hand");
-        assert!(
-            window.query_by_label_contains("taken out by hand").is_some(),
-            "the numbers say why vectors are missing"
-        );
+        assert_eq!(shown.describe(k), "rejected: removed by hand");
+        assert!(window.query_by_label_contains("removed by hand").is_some(), "the numbers say why vectors are missing");
     }
 
     #[test]
     fn windows_can_be_flat() {
         let mut window = opened("flat");
-        press(&mut window, "Width and height apart");
+        press(&mut window, "Separate width and height");
         window.run_steps(3);
         let height = |window: &mut Window| window.query_all_by_label("Height of the windows, pass 1").count();
         assert_eq!(height(&mut window), 1);
@@ -447,7 +447,7 @@ mod tests {
         let shown = app(&mut window).results.shown().unwrap();
         assert!(shown.pixels.rows() > shown.pixels.columns() && shown.field.valid_share() > 0.9);
         // back to one number, that of the smaller side
-        press(&mut window, "Width and height apart");
+        press(&mut window, "Separate width and height");
         window.run_steps(3);
         assert_eq!(app(&mut window).session.config.piv.passes, [Pass::new(16, 8)]);
         assert_eq!(height(&mut window), 0);

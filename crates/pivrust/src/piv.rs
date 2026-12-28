@@ -135,7 +135,7 @@ impl Settings {
     /// Names the first setting that cannot be used and says why.
     pub fn check(&self, width: usize, height: usize) -> Result<Roi> {
         let roi = self.roi.unwrap_or(Roi { x: 0, y: 0, width, height });
-        if roi.width == 0 || roi.height == 0 || roi.x + roi.width > width || roi.y + roi.height > height {
+        if !roi.fits(width, height) {
             return Err(Error::setting("roi", format!("must lie inside the {width} x {height} image")));
         }
         if self.passes.is_empty() {

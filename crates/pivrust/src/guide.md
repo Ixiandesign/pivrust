@@ -1,14 +1,14 @@
-Building pivrust into another program: a page for developers and their coding agents.
+How to build pivrust into another program. This page is for developers and for the coding agents that work with them.
 
-The Rust code here is compiled and run with the tests of pivrust, so it fits the version you are reading. The same page is in the
-source of the crate, as `src/guide.md`.
+All Rust code on this page is compiled and run as part of pivrust's tests, so it works with the version you are reading about. The
+page also ships with the crate, as `src/guide.md`.
 
-# Which way in
+# Choose the library or the command line
 
-| Your program | Use |
+| Your program is written in | Use |
 | --- | --- |
-| is written in Rust | This library |
-| is written in Python, MATLAB, C++ or anything else | The [command line](#from-another-language), started as a process |
+| Rust | This library |
+| Python, MATLAB, C++ or anything else | The [command line](#from-another-language), started as a process |
 
 # 1. Add the library
 
@@ -16,17 +16,17 @@ source of the crate, as `src/guide.md`.
 cargo add pivrust
 ```
 
-Without optimisation, an analysis takes about a hundred times as long. So that `cargo run` and `cargo test` stay fast, optimise the
-dependencies in debug builds, too. In the `Cargo.toml` of your program, or of its workspace:
+Without optimisation, an analysis takes about a hundred times as long. To keep `cargo run` and `cargo test` fast, optimise the
+dependencies in debug builds as well. Add this to the `Cargo.toml` of your program, or of its workspace:
 
 ```toml
 [profile.dev.package."*"]
 opt-level = 3
 ```
 
-# 2. Hand over the images
+# 2. Pass in the images
 
-An [`Image`](crate::Image) is greyscale, row by row from the top left, with 1 as full scale:
+An [`Image`](crate::Image) is greyscale. Its pixels are stored row by row from the top left, and 1 is full scale:
 
 | You have | Call |
 | --- | --- |
@@ -36,7 +36,7 @@ An [`Image`](crate::Image) is greyscale, row by row from the top left, with 1 as
 | Another memory layout, colours, padding at the ends of rows | [`Image::from_fn`](crate::Image::from_fn) with `(x, y)`: column first, then row |
 | A file | [`io::read_image`](crate::io::read_image), or [`io::read_frame`](crate::io::read_frame) for one page of a TIFF |
 
-# 3. Analyse, and read the vectors
+# 3. Analyse a pair and read the vectors
 
 ```
 use pivrust::{piv, synthetic};
@@ -63,15 +63,15 @@ for row in 0..field.rows() {
 # Ok::<(), pivrust::Error>(())
 ```
 
-- `x` has one value per **column** and `y` one per **row**. All other arrays have one value per vector, row by row.
+- `x` has one value per **column** and `y` has one per **row**. All other arrays have one value per vector, row by row.
 - `u` and `v` are displacements in **pixels per image pair**, from the first image to the second. **`y` and `v` point down.**
-- **A missing vector is `NaN`.** A sum over `u` is `NaN` as soon as one is missing, so ask [`Status::is_measured`](crate::Status::is_measured)
-  first. [`validate::fill_gaps`](crate::validate::fill_gaps) fills them for a later step that cannot do without; they then count as
-  `Replaced`, not as measured.
-- `field.reason[k]` says which check a vector failed, `field.uncertainty_u[k]` how large its random error is.
+- **A missing vector is `NaN`.** One missing vector is enough to make a sum over `u` come out as `NaN`, so check
+  [`Status::is_measured`](crate::Status::is_measured) first. If a later step needs a complete field,
+  [`validate::fill_gaps`](crate::validate::fill_gaps) fills the gaps. Filled vectors count as `Replaced`, not as measured.
+- `field.reason[k]` says which check a vector failed, and `field.uncertainty_u[k]` estimates its random error.
 
-Which settings? [`suggest::suggest`](crate::suggest::suggest) looks at a pair and proposes some. By hand: the first window is at
-least four times as wide as the largest displacement, and the last holds about ten particles.
+To find good settings, let [`suggest::suggest`](crate::suggest::suggest) look at one pair. If you choose them yourself, make the
+first window at least four times as wide as the largest displacement, and the last one large enough for about ten particles.
 
 # 4. Physical units
 
@@ -92,12 +92,13 @@ assert_eq!(velocity.units.velocity, "mm/s");
 # assert!((velocity.u[0] - 1000.0).abs() < 1e-9);
 ```
 
-Derived quantities, such as [`derive::compute`](crate::derive::compute), take the units of the field that they are given.
+Quantities calculated from a field, for example with [`derive::compute`](crate::derive::compute), are in the units of that field.
 
 # 5. Test the integration with a known displacement
 
-Swapped axes, a wrong sign and a wrong row length all give vectors that look plausible. Images with a known displacement show
-them. Let them take the whole way through your code, with a width that differs from the height and a `u` that differs from `v`:
+Swapped axes, a wrong sign or a wrong row length can all give vectors that look plausible. To catch these mistakes, send images with
+a known displacement through your own code, from start to finish. Use a width that differs from the height, and a `u` that differs
+from `v`:
 
 ```
 use pivrust::synthetic::{flow, Scene};
@@ -123,27 +124,27 @@ for k in (0..field.len()).filter(|&k| field.status[k].is_measured()) {
 
 # 6. Series of images
 
-- **Files on disk**: [`batch::run`](crate::batch::run) with a [`config::Config`](crate::config::Config). It reads the settings file that the
-  app and the command line write, so users can find their settings in the app and your program uses them.
-- **Frames from memory**: call [`piv::analyze`](crate::piv::analyze) for each pair. [`Statistics`](crate::statistics::Statistics) adds up the mean
-  flow and the Reynolds stresses without keeping the fields.
-- **Few particles, steady flow**: [`piv::analyze_ensemble`](crate::piv::analyze_ensemble) makes one field from all pairs.
+- **Files on disk**: call [`batch::run`](crate::batch::run) with a [`config::Config`](crate::config::Config). A `Config` can be read
+  from the settings file that the app and the command line write, so your users can find their settings in the app.
+- **Frames in memory**: call [`piv::analyze`](crate::piv::analyze) for each pair. [`Statistics`](crate::statistics::Statistics) adds up
+  the mean flow and the Reynolds stresses, so you do not have to keep the fields.
+- **Steady flow with few particles**: [`piv::analyze_ensemble`](crate::piv::analyze_ensemble) makes one field from all pairs.
 
 The [examples](https://github.com/Ixiandesign/pivrust/tree/main/crates/pivrust/examples) show all three.
 
-# Errors, threads, interruption
+# Errors, threads and interruption
 
-- Every function that can fail returns [`Error`](crate::Error). `Error::Setting` names the setting and says what would be accepted. The
-  library never prints and never ends your program.
-- The work is spread over the global [rayon](https://docs.rs/rayon) thread pool. To limit it, call `pivrust` inside
-  `ThreadPool::install`. The results do not depend on the number of threads.
-- One analysis runs to its end. `batch::run` stops between pairs when its `cancel` becomes true.
-- `piv::analyze` blocks. In async code, call it through `spawn_blocking` or its equivalent.
+- Every function that can fail returns an [`Error`](crate::Error). `Error::Setting` names the setting and says what would be accepted.
+  The library never prints anything and never ends your program.
+- The work is spread over the global [rayon](https://docs.rs/rayon) thread pool. To use fewer threads, call pivrust inside
+  `ThreadPool::install`. The number of threads does not change the results.
+- An analysis that has started cannot be interrupted. A series can: `batch::run` stops between pairs once its `cancel` flag is true.
+- `piv::analyze` blocks. In async code, call it through `spawn_blocking` or an equivalent.
 
 # From another language
 
-Start the program `pivrust` with `--json`. It prints one JSON document on standard output. If it fails, the exit code is
-not 0 and standard error holds `{"error": …, "code": …}`. In Python:
+Start the program `pivrust` with `--json`, and it prints one JSON document on standard output. If something goes wrong, the exit
+code is not 0 and standard error holds `{"error": …, "code": …}`. In Python:
 
 ```python
 import json, subprocess
@@ -161,5 +162,8 @@ for result in json.loads(done.stdout)["results"]:
     u = np.where(measured, field["u"], np.nan)  # rows x columns, px per pair; y and v point down
 ```
 
-`-f` also writes `csv`, `mat`, `vtk`, `nc`, `dat` and `json`. `pivrust config` prints every setting with its default, `pivrust config --check FILE`
-tests a settings file, and `pivrust synth` makes images with a known displacement for the test in section 5.
+Some other useful options and commands:
+
+- `-f` also accepts `csv`, `txt`, `mat`, `vtk`, `nc`, `dat` and `json`.
+- `pivrust config` prints every setting with its default, and `pivrust config --check FILE` checks a settings file.
+- `pivrust synth` makes images with a known displacement, for the test in section 5.

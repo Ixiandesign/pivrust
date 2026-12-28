@@ -1,7 +1,7 @@
 # pivrust
 
-Particle image velocimetry (PIV) for Rust programs: two images of small particles in, a vector field with checks and
-uncertainties out.
+Particle image velocimetry (PIV) for Rust programs. Give it two images of small particles in a flow, and it returns a checked
+vector field with an uncertainty for each vector.
 
 ```rust
 use pivrust::{derive, piv, synthetic};
@@ -20,35 +20,39 @@ fn main() -> pivrust::Result<()> {
 }
 ```
 
-It has multi-pass and ensemble correlation with window deformation, wavelet optical flow, image preparation, outlier
-tests, uncertainty from correlation statistics (Wieneke 2015), derived quantities, turbulence statistics, calibration,
-plots, and files for NumPy, MATLAB, ParaView, Tecplot and NetCDF. Two-dimensional, two-component PIV only.
+The crate includes multi-pass and ensemble correlation with window deformation, wavelet optical flow, image preparation, outlier
+tests, uncertainty from correlation statistics (Wieneke 2015), derived quantities, turbulence statistics, calibration and plots.
+It writes files for NumPy, MATLAB, ParaView, Tecplot and NetCDF. It covers two-dimensional, two-component PIV only.
 
-- [Documentation](https://docs.rs/pivrust) of the library
-- [Guide](https://docs.rs/pivrust/latest/pivrust/guide/) for building it into your program, by hand or with a coding agent; also in the crate, as `src/guide.md`. For agents
-  there is a [skill](https://github.com/Ixiandesign/pivrust/blob/main/skills/pivrust/SKILL.md), too
+- [Documentation](https://docs.rs/pivrust): the reference for every function
+- [Guide](https://docs.rs/pivrust/latest/pivrust/guide/): how to build pivrust into your program, by hand or with a coding agent. It
+  also ships with the crate, as `src/guide.md`, and agents can use the
+  [skill](https://github.com/Ixiandesign/pivrust/blob/main/skills/pivrust/SKILL.md)
 - [Examples](https://github.com/Ixiandesign/pivrust/tree/main/crates/pivrust/examples): a first field, an ensemble,
-  turbulence in physical units, a whole folder
-- [Methods](https://github.com/Ixiandesign/pivrust/blob/main/docs/methods.md) and the papers they come from
-- [Validation](https://github.com/Ixiandesign/pivrust/blob/main/docs/validation.md) on open images, next to PIVlab and
+  turbulence in physical units, and a whole folder of images
+- [Methods](https://github.com/Ixiandesign/pivrust/blob/main/docs/methods.md): what is calculated, and the papers behind it
+- [Validation](https://github.com/Ixiandesign/pivrust/blob/main/docs/validation.md): results on open images, next to PIVlab and
   OpenPIV
-- [Benchmarks](https://github.com/Ixiandesign/pivrust/blob/main/docs/benchmarks.md) of accuracy and speed against eight other open
-  programs, including where they are better
+- [Benchmarks](https://github.com/Ixiandesign/pivrust/blob/main/docs/benchmarks.md): accuracy and speed against eight other open
+  programs, including where they do better
 
-Not writing a program? There is a [command line](https://crates.io/crates/pivrust-cli) and an
-[app](https://github.com/Ixiandesign/pivrust/releases) with the same engine.
+If you are not writing a program, use the [command line](https://crates.io/crates/pivrust-cli) or the
+[app](https://github.com/Ixiandesign/pivrust/releases). They run the same code.
 
 ## Features
 
 | Feature | Default | Adds |
 | --- | --- | --- |
-| `io` | yes | Files, settings files, batch runs, SVG plots. Without it the crate never touches a file |
+| `io` | yes | Image and result files, settings files, batch runs and SVG plots. Without it the crate never touches a file |
 | `png` | no | Plots as PNG |
 | `serde` | with `io` | Settings and results can be serialised |
 
-All in Rust: no C library has to be found or built. Rust 1.95 or newer. Without optimisation an analysis takes about a hundred times as
-long; the guide says how to keep debug builds fast. Results do not depend on the number of threads. Before 1.0, a new minor version may change the API;
-modules hidden from the documentation may change at any time.
+## Good to know
+
+- Everything is written in Rust, so there is no C library to find or build. You need Rust 1.95 or newer.
+- Without optimisation, an analysis takes about a hundred times as long. The guide shows how to keep debug builds fast.
+- Results do not depend on the number of threads.
+- Until version 1.0, a new minor version may change the API. Modules that are hidden from the documentation may change at any time.
 
 ## Licence
 

@@ -47,10 +47,11 @@ pub fn subpixel() -> Outcome {
         title: "Displacements between whole pixels",
         blocks: vec![
             Block::Text(
-                "Every PIV method must find displacements between whole pixels, and the usual fault is **peak locking**: \
-                 results drift towards whole numbers when particle images are too small (Westerweel 1997). Images of \
-                 512 × 512 px with 0.04 particles per px and 1 % camera noise are displaced by 0 to 2 px and analysed with \
-                 the default settings (windows of 64 and 32 px, two repetitions)."
+                "Every PIV method has to measure displacements between whole pixels. The usual problem is **peak \
+                 locking**: if the particle images are too small, the results drift towards whole numbers (Westerweel \
+                 1997). For this test, images of 512 × 512 px with 0.04 particles per px and 1 % camera noise are \
+                 displaced by 0 to 2 px. They are analysed with the default settings (windows of 64 and 32 px, two \
+                 repetitions)."
                     .into(),
             ),
             Block::Chart(
@@ -113,11 +114,12 @@ pub fn diameter() -> Outcome {
         title: "Size of the particle images",
         blocks: vec![
             Block::Text(
-                "The textbooks advise particle images of about 2 px: smaller ones lock to whole pixels, larger ones have blunt \
-                 correlation peaks (Willert and Gharib 1991; Raffel et al. 2018). That holds for one correlation of undeformed \
-                 windows, and it is what comes out here. Repeated deformation removes most of the error that grows with the \
-                 diameter, so images up to 6 px do no harm any more, unless particles are lost between the images. Windows of \
-                 32 px, displacements of 0.1 to 3.5 px, 0.03 particles per px, 1 % camera noise."
+                "Textbooks recommend particle images of about 2 px, because smaller ones lock to whole pixels and \
+                 larger ones have blunt correlation peaks (Willert and Gharib 1991; Raffel et al. 2018). This is true \
+                 for a single correlation of undeformed windows, and the test confirms it. Repeated deformation \
+                 removes most of the error that grows with the diameter. Particle images of up to 6 px then do no \
+                 harm, unless particles are lost between the images. The test uses windows of 32 px, displacements of \
+                 0.1 to 3.5 px, 0.03 particles per px and 1 % camera noise."
                     .into(),
             ),
             Block::Chart(
@@ -215,12 +217,12 @@ pub fn particles() -> Outcome {
         title: "Particles per window",
         blocks: vec![
             Block::Text(format!(
-                "Keane and Adrian (1992) showed that the share of right vectors depends on one number, the particle \
-                 **pairs** in a window: the particles in it, times the share that does not leave the window, times the share \
-                 that does not leave the light sheet. More than seven give over 95 % right vectors. Here a single \
-                 correlation of 32 px windows without any check looks for a displacement of 8 px (so {} of the particles \
-                 stay in the window) with three shares of lost particles. A vector is right if it is off by less than \
-                 1 px.",
+                "Keane and Adrian (1992) showed that the share of right vectors depends on a single number: the \
+                 particle **pairs** in a window. This is the number of particles in the window, times the share that \
+                 does not leave the window, times the share that does not leave the light sheet. More than seven pairs \
+                 give over 95 % right vectors. In this test, a single correlation of 32 px windows, without any \
+                 checks, has to find a displacement of 8 px, so {} of the particles stay in the window. Three \
+                 different shares of the particles are lost. A vector is right if it is off by less than 1 px.",
                 percent(stays)
             )),
             Block::Chart(
@@ -235,9 +237,10 @@ pub fn particles() -> Outcome {
             ),
             Block::Table { head: row!["Pairs", "No particles lost", "25 % lost", "50 % lost"], rows },
             Block::Text(format!(
-                "The rule holds with up to 25 % lost particles. With half of them lost, seven pairs give only {}, because every \
-                 lost particle also adds noise to the correlation; ten pairs are needed then. In several passes the later ones \
-                 follow the particles, and the median test repairs single wrong vectors, so fewer pairs suffice.",
+                "The rule holds with up to 25 % lost particles. If half of them are lost, seven pairs give only {}, \
+                 because every lost particle also adds noise to the correlation. In that case, ten pairs are needed. \
+                 An analysis with several passes needs fewer pairs, because the later passes follow the particles and \
+                 the median test repairs single wrong vectors.",
                 percent(at(2, 7.0))
             )),
         ],
@@ -293,17 +296,18 @@ pub fn uncertainty() -> Outcome {
         title: "Uncertainty on synthetic images",
         blocks: vec![
             Block::Text(
-                "Each vector comes with a standard uncertainty from the statistics of its correlation (Wieneke 2015). If it is \
-                 right, 68 % of the errors are no larger than the uncertainty and 95 % are no larger than twice as much. Default \
-                 settings, four image pairs per row; the usual images have 0.04 particles per px of 2.5 px and 2 % noise."
+                "Each vector has a standard uncertainty that is estimated from its correlation (Wieneke 2015). If this \
+                 estimate is right, 68 % of the errors are no larger than the uncertainty, and 95 % are no larger than \
+                 twice the uncertainty. The test uses the default settings and four image pairs per row. The usual \
+                 images have 0.04 particles per px, particle images of 2.5 px and 2 % noise."
                     .into(),
             ),
             Block::Table {
-                head: row!["Images", "Actual rms error [px]", "Claimed [px]", "Within 1 σ (68 %)", "Within 2 σ (95 %)"],
+                head: row!["Images", "Actual rms error [px]", "Reported [px]", "Within 1 σ (68 %)", "Within 2 σ (95 %)"],
                 rows,
             },
             Block::Text(
-                "The claimed uncertainty follows the actual error over a factor of more than ten, and is 5 to 20 % too small."
+                "The reported uncertainty follows the actual error over a range of more than a factor of ten, and it is 5 to 20 % too small."
                     .into(),
             ),
         ],
@@ -341,8 +345,8 @@ pub fn optical_flow() -> Outcome {
         rows.push(row![percent(noise), number(by_correlation), number(by_flow)]);
     }
     let verdict = if correlation_is_better {
-        "On this smooth flow correlation is more accurate at every noise level. Optical flow is for images whose structures \
-         are too small for windows, and gives a vector at every pixel."
+        "In this smooth flow, correlation is more accurate at every noise level. Optical flow is meant for images with \
+         structures that are too small for windows, and it gives a vector at every pixel."
     } else {
         "Which of the two is more accurate depends on the noise."
     };
@@ -350,11 +354,15 @@ pub fn optical_flow() -> Outcome {
         title: "Correlation and optical flow",
         blocks: vec![
             Block::Text(format!(
-                "Wavelet-based optical flow (Schmidt and Sutton 2019, 2020) is the second method in pivrust, a port of the \
-                 solver in PIVlab whose results are compared with that solver's in the tests of the library. Here both methods \
-                 analyse the same vortex (peak 3.4 px, core radius 45 px) with their default settings. {verdict}"
+                "Wavelet-based optical flow (Schmidt and Sutton 2019, 2020) is the second method in pivrust. It is a \
+                 port of the solver in PIVlab, and the tests of the library compare the results of both. Here, \
+                 correlation and optical flow analyse the same vortex (peak 3.4 px, core radius 45 px) with their \
+                 default settings. {verdict}"
             )),
-            Block::Table { head: row!["Camera noise", "Correlation, rms error [px]", "Optical flow, rms error [px]"], rows },
+            Block::Table {
+                head: row!["Camera noise", "Correlation, rms error [px]", "Optical flow, rms error [px]"],
+                rows,
+            },
         ],
         checks: vec![Check::new("optical flow, largest rms error [px]", worst, Limit::AtMost(0.1))],
     })

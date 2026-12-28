@@ -1,5 +1,6 @@
 //! What a command prints, and how it fails.
 
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::Path;
 
@@ -72,6 +73,24 @@ pub fn may_write<'a>(paths: impl IntoIterator<Item = &'a Path>, force: bool) -> 
         }
         _ => Ok(()),
     }
+}
+
+/// Refuse to write the results of two inputs to one file.
+pub fn differ<'a>(files: impl IntoIterator<Item = (&'a Path, &'a Path)>) -> Result<(), Failure> {
+    let mut seen = HashMap::new();
+    for (input, output) in files {
+        // Windows takes a.csv and A.csv for the same file
+        let key = if cfg!(windows) { name(output).to_lowercase() } else { name(output) };
+        if let Some(other) = seen.insert(key, input) {
+            return Err(Failure::usage(format!(
+                "{} and {} would both be written to {}; rename one, or use a folder for each",
+                name(other),
+                name(input),
+                name(output)
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// A path with forward slashes, the same on every system.

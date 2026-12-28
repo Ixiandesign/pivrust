@@ -11,6 +11,7 @@ use pivrust::calibration::Calibration;
 use pivrust::config::{Config, Method};
 use pivrust::export::{names, write_averages, Export};
 use pivrust::io::{write_image, Depth};
+use pivrust::piv::Settings;
 use pivrust::statistics::{Averages, Statistics};
 use pivrust::suggest::{suggest, Suggestion};
 use pivrust::synthetic::{flow, Scene};
@@ -217,9 +218,10 @@ impl Session {
                     step(&mut self.job, done);
                 }
                 Event::Suggested(found) => {
-                    let roi = self.config.piv.roi;
+                    // region and checks belong to the recording, not to the suggestion
+                    let old = &self.config.piv;
+                    self.config.piv = Settings { roi: old.roi, checks: old.checks, ..found.settings };
                     self.notes = found.notes;
-                    self.config.piv = pivrust::piv::Settings { roi, ..found.settings };
                     self.config.method = if self.config.method == Method::OpticalFlow {
                         Method::Correlation
                     } else {
@@ -318,11 +320,11 @@ impl Session {
     pub fn suggest(&mut self) {
         let (Some(frames), Some(pair)) = (self.frames.clone(), self.pairs.get(self.current).copied()) else { return };
         let (config, pairs) = (in_pixels(&self.config), self.pairs.clone());
-        self.start("Looking at the images", 0, move |_, send| {
+        self.start("Examining the images", 0, move |_, send| {
             let (a, b) = Shared::new(&config, &frames, &pairs)?.load(&config, &frames, pair)?;
             let found = suggest(&a, &b)?;
             let text = format!(
-                "{:.0} particles in each last window, up to {:.1} px of displacement.",
+                "about {:.0} particles per window in the last pass, displacements up to {:.1} px.",
                 found.density * found.settings.passes.last().map_or(0.0, |p| p.window.area() as f64),
                 found.largest_displacement
             );
@@ -629,13 +631,15 @@ pub mod tests {
     }
 
     #[test]
-    fn suggested_settings_keep_the_region() {
+    fn suggested_settings_keep_the_region_and_the_checks() {
         let mut s = opened("suggest");
         let roi = Some(pivrust::Roi { x: 0, y: 0, width: 96, height: 96 });
         s.config.piv.roi = roi;
+        s.config.piv.checks.deviation = Some(6.0);
+        let checks = s.config.piv.checks;
         s.suggest();
         settle(&mut s);
-        assert_eq!(s.config.piv.roi, roi);
+        assert_eq!((s.config.piv.roi, s.config.piv.checks), (roi, checks));
         assert!(s.message.as_ref().is_some_and(|m| !m.error), "{:?}", s.message);
     }
 

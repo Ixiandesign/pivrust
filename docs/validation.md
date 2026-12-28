@@ -1,53 +1,52 @@
 # Validation
 
-How accurate is pivrust, and how do we know? This page answers with tests from the literature: photographs and images with
-a known flow that others published, and synthetic images made like in the papers. PIVlab and OpenPIV analysed the same
-images with the same windows.
+How accurate is pivrust, and how do we know? This page answers these questions with tests from the literature. Some use published
+photographs and images with a known flow, others use synthetic images made as described in the papers. PIVlab and OpenPIV analysed
+the same images with the same windows.
 
-The page is written by a program. To repeat everything, get the repository and run
+This page is written by a program. To repeat everything, get the repository and run
 
 ```sh
 cargo run --release -p pivrust-validation
 ```
 
-It downloads the images once (290 MB), checks them against checksums, runs for a few minutes and writes this page anew. Synthetic
-images come from fixed random numbers, so everybody gets the same results.
+The program downloads the images once (290 MB), verifies their checksums, runs for a few minutes and writes this page again. The
+synthetic images use fixed random numbers, so everyone gets the same results.
 
 ## In short
 
-- **Real photographs**: on the rotating disc of the 4th PIV Challenge, vectors of 32 px windows are off by 0.04 px.
-- **Against other programs**: errors are of the same size as those of PIVlab and OpenPIV, and mostly a little smaller. In
-  very noisy images PIVlab's standard settings leave slightly fewer wrong vectors than the default settings of pivrust;
-  the accurate settings leave fewer than PIVlab's best. The [benchmarks](benchmarks.md) compare more programs on more images,
-  and say where others are better.
-- **Small structures**: windows of 16 px show 90 % of a wave about 35 px long, with Gaussian weights about 23 px. The best
-  participant of the 3rd PIV Challenge reached 22 px.
-- **Claimed uncertainties** are a little too small on synthetic images and two to three times too small on the photographs
-  of an air jet, because they cover the random error only. Do not take them for the whole error.
+- **Real photographs**: for the rotating disc of the 4th PIV Challenge, the rms error is 0.04 px with windows of 32 px.
+- **Other programs**: the errors are about as large as those of PIVlab and OpenPIV, and in most cases a little smaller. For very
+  noisy images, the standard settings of PIVlab leave slightly fewer wrong vectors than the default settings of pivrust. The
+  `accurate` settings of pivrust leave fewer than the best settings of PIVlab. The [benchmarks](benchmarks.md) compare more
+  programs on more images and show where others are better.
+- **Small structures**: windows of 16 px show 90 % of the amplitude of a wave that is about 35 px long, or about 23 px long with
+  Gaussian weights. The best participant of the 3rd PIV Challenge reached 22 px.
+- **Reported uncertainties** are a little too small for synthetic images, and two to three times too small for the photographs of
+  an air jet. They cover random error only, so do not mistake them for the whole error.
 
-What the tests do not cover: stereo and volumetric PIV, which pivrust does not have, and photographs with reflections or
-walls.
+The tests do not cover stereo and volumetric PIV, which pivrust does not support, or photographs with reflections or walls.
 
 ## How to read the numbers
 
-- Errors are per component and in px: `rms² = bias² + scatter²`.
-- A program may state a displacement at the first position of the particles or midway between the two. Each is compared with
-  the truth where its vector belongs.
-- PIVlab 3.14 ran with its best settings (correlation robustness "extreme", spline deformation) unless stated, and OpenPIV
-  0.27.1 with symmetric deformation, cubic interpolation and linear correlation. The checks between the passes are their
-  own; unless stated, the final fields of all programs go through the same median test. The scripts and their results are
+- Errors are given per component in px, with `rms² = bias² + scatter²`.
+- Some programs assign a displacement to the first position of the particles, others to the point midway between both positions.
+  Each vector is compared with the truth at the point where it belongs.
+- Unless stated otherwise, PIVlab 3.14 ran with its best settings (correlation robustness "extreme", spline deformation), and
+  OpenPIV 0.27.1 ran with symmetric deformation, cubic interpolation and linear correlation. Both use their own checks between
+  passes. The final fields of all programs go through the same median test, again unless stated otherwise. The scripts and their results are
   in [`crates/pivrust-validation/others`](../crates/pivrust-validation/others).
 
 ## Limits
 
-Every run of the validation compares these numbers with their limits and fails if one is broken.
+Every run of the validation compares these numbers with their limits and fails if one of them is exceeded.
 
 | Study | Number | Result | Limit |
 | --- | --- | ---: | ---: |
 | Photographs of a rotating disc | rms error, default [px] | 0.0403 | ≤ 0.045 |
 | Photographs of a rotating disc | bias, default [px] | 0.00596 | ≤ 0.008 |
 | Photographs of a rotating disc | rms error, accurate [px] | 0.0331 | ≤ 0.04 |
-| Photographs of a rotating disc | claimed uncertainty over scatter, default | 0.908 | ≥ 0.75 |
+| Photographs of a rotating disc | reported uncertainty over scatter, default | 0.908 | ≥ 0.75 |
 | The smallest structures | amplitudes read from the images, largest deviation | 0.0157 | ≤ 0.02 |
 | The smallest structures | cut-off, 32 px windows [px] | 59.3 | ≤ 65 |
 | The smallest structures | cut-off, 32 px windows with Gaussian weights [px] | 39.1 | ≤ 45 |
@@ -79,17 +78,17 @@ Every run of the validation compares these numbers with their limits and fails i
 
 ## Photographs of a rotating disc
 
-Case F of the 4th International PIV Challenge (Kähler et al. 2016): two photographs of a disc with particles that turns by 10π/9 rad/s, 4 ms apart. The camera, its noise and its pixels are real, and the displacement, up to 7 px, is known everywhere. As in the paper, the centre is fitted, and vectors within 32 to 992 px count. `u` is the same all along a row, so its mean deviation in a row is the **bias** and its standard deviation there the **scatter**. The paper reports a scatter of 0.05 to 0.1 px for its participants with their own settings, several with windows of similar size. Every program finds a vector everywhere.
+Case F of the 4th International PIV Challenge (Kähler et al. 2016) consists of two photographs of a disc covered with particles. The disc turns by 10π/9 rad/s, and the photographs were taken 4 ms apart. The camera, its noise and its pixels are real, and the displacement of up to 7 px is known everywhere. As in the paper, the centre is fitted, and only vectors within 32 to 992 px count. The true `u` is constant along a row. The mean deviation in a row is therefore the **bias**, and the standard deviation there is the **scatter**. The participants in the paper reached a scatter of 0.05 to 0.1 px with their own settings, several of them with windows of similar size. All programs in the table found a vector at every point.
 
-| Analysis | Rms error [px] | Bias of u [px] | Scatter of u [px] | Claimed uncertainty [px] | Centre x, y [px] | Time |
+| Analysis | Rms error [px] | Bias of u [px] | Scatter of u [px] | Reported uncertainty [px] | Centre x, y [px] | Time |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | pivrust, fast | 0.0544 | 0.0369 | 0.0392 | – | 542.41, 508.64 | 0.03 s |
-| pivrust, default | 0.0403 | 0.00596 | 0.0394 | 0.0358 | 542.34, 508.73 | 0.08 s |
-| pivrust, accurate | 0.0331 | 0.00507 | 0.0331 | 0.0359 | 542.35, 508.74 | 0.34 s |
+| pivrust, default | 0.0403 | 0.00596 | 0.0394 | 0.0358 | 542.34, 508.73 | 0.09 s |
+| pivrust, accurate | 0.0331 | 0.00507 | 0.0331 | 0.0359 | 542.35, 508.74 | 0.35 s |
 | PIVlab | 0.0421 | 0.00750 | 0.0412 | – | 542.36, 508.73 | – |
 | OpenPIV | 0.0453 | 0.0138 | 0.0430 | – | 542.38, 508.74 | – |
 
-All rows end with windows of 32 px every 16 px. The bias comes mostly from how images are read between pixels when windows are deformed. Astarita and Cardone (2005) give the largest bias of several methods on synthetic images; the order is the same here:
+All rows end with windows of 32 px, placed every 16 px. Most of the bias comes from the interpolation of the images when the windows are deformed. Astarita and Cardone (2005) give the largest bias of several interpolation methods on synthetic images. The order is the same here:
 
 | Interpolation | Bias here [px] | Scatter here [px] | Bias in the paper [px] |
 | --- | ---: | ---: | ---: |
@@ -99,13 +98,13 @@ All rows end with windows of 32 px every 16 px. The bias comes mostly from how i
 
 ## The smallest structures
 
-Case A4 of the 3rd International PIV Challenge (Stanislas et al. 2008) contains waves of 20 to 400 px in one image. Windows average over them, so an analysis sees only a part of the amplitude of short waves. The paper calls the wavelength at which 90 % are left the **cut-off**. It finds 22, 27, 28, 29 and 32 px for the best five of its participants, with iterative window deformation like here, 33 to 56 px for most others, and over 100 px for the last two.
+Case A4 of the 3rd International PIV Challenge (Stanislas et al. 2008) contains waves of 20 to 400 px in one image. A window averages over the waves inside it, so an analysis shows only part of the amplitude of short waves. The paper defines the **cut-off** as the wavelength at which 90 % of the amplitude remains. The best five participants, who used iterative window deformation as pivrust does, reached 22, 27, 28, 29 and 32 px. Most others reached 33 to 56 px, and the last two over 100 px.
 
-The true field was not published in numbers. The wavelengths are in the paper, and the amplitudes were read from the images by matching each half period as a whole, without windows. They are whole tenths of a pixel to within 1.6 %.
+The true field was not published as numbers. The wavelengths are given in the paper. The amplitudes were read from the images by matching each half period as a whole, without windows. They are multiples of 0.1 px to within 1.6 %.
 
 ![Share of the amplitude that is seen against wavelength](charts/resolution.svg)
 
-The cut-off in px, and in brackets the scatter in px averaged over all wavelengths, for three blocks of the image. A vector every 4 px unless stated:
+The table gives the cut-off in px and, in brackets, the scatter in px averaged over all wavelengths. The columns are three blocks of the image. Vectors are 4 px apart unless stated otherwise:
 
 | Analysis | Clean | 3 % noise, 20 % lost | 3 % noise, 60 % lost |
 | --- | ---: | ---: | ---: |
@@ -117,11 +116,15 @@ The cut-off in px, and in brackets the scatter in px averaged over all wavelengt
 | PIVlab, 16 px windows, every 8 px | 54 (0.18) | 53 (0.25) | 61 (0.41) |
 | OpenPIV, 16 px windows, every 8 px | 57 (0.17) | 57 (0.22) | 69 (0.39) |
 
-Smaller windows and Gaussian weights resolve more, but scatter more when many particles are lost. Uniform windows show waves a little shorter than themselves **upside down** (below 0 in the chart), as an average over one to two waves does; Gaussian weights do not. If you expect structures smaller than the window, use Gaussian weights or smaller windows. In a fourth block the particle images are 0.6 px wide. There displacements lock to whole pixels: waves of 110 px with an amplitude of 1.6 px come out 1.19 times as high. Blurring the images softens this at best; record larger particle images.
+Smaller windows and Gaussian weights resolve smaller structures, but they scatter more when many particles are lost. With uniform windows, waves a little shorter than the window appear **upside down** (below 0 in the chart). This happens whenever an average covers one to two waves. It does not happen with Gaussian weights. If you expect structures smaller than the window, use Gaussian weights or smaller windows.
+
+In a fourth block, the particle images are only 0.6 px wide, and displacements lock to whole pixels. Waves of 110 px with an amplitude of 1.6 px come out 1.19 times as high as they are. Blurring the images only softens this effect, so it is better to record larger particle images.
 
 ## Standard images
 
-The standard images of the Visualization Society of Japan (Okamoto et al. 2000) show a plane wall jet from a large-eddy simulation in 256 × 256 px. In the reference case particles move by 7.5 px on average and 15 px at most; the others change one property each. The true velocities are given every 8 px and are interpolated linearly between, which adds to the errors below. Windows of 64, 32 and 24 px that overlap by half; for case 02 windows of 128 px come first. **Right** is the share of all vectors that are off by less than 1 px, before any check. The error is that of the vectors that pass the checks of pivrust, which are the same for all programs here.
+The standard images of the Visualization Society of Japan (Okamoto et al. 2000) have 256 × 256 px and show a plane wall jet from a large-eddy simulation. In the reference case, particles move by 7.5 px on average and by 15 px at most. Each of the other cases changes one property. The true velocities are given every 8 px and are interpolated linearly in between, which adds to the errors below. The windows are 64, 32 and 24 px and overlap by half. Case 02 starts with windows of 128 px.
+
+**Right** is the share of all vectors that are off by less than 1 px, before any check. The error is that of the vectors that pass the checks of pivrust, which are used for all programs here.
 
 | Case | pivrust, rms error [px] | pivrust, right | PIVlab, rms error [px] | PIVlab, right | OpenPIV, rms error [px] | OpenPIV, right |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -134,13 +137,13 @@ The standard images of the Visualization Society of Japan (Okamoto et al. 2000) 
 | 07 large particle images, 10 px | 0.281 | 97.8 % | 0.454 | 87.9 % | 0.372 | 95.0 % |
 | 08 strong out-of-plane motion | 0.277 | 98.1 % | 0.348 | 96.1 % | 0.317 | 96.0 % |
 
-Case 02 is beyond all three programs with these windows: particles move by up to a third of the largest window, with strong shear. Photograph such a flow with a shorter time between the images, as in case 03.
+Case 02 is too difficult for all three programs with these windows, because particles move by up to a third of the largest window and the shear is strong. For such a flow, take the two images closer together in time, as in case 03.
 
 ## Photographs of an air jet
 
-Neal et al. (2015) photographed the same air jet with two PIV systems at once. The second had almost four times as many pixels per mm and averaged over five image pairs, so its error is several times smaller and it can stand for the truth. The images were made for judging claimed uncertainties (Sciacchitano et al. 2015) and are free to use (CC0, 4TU.ResearchData, doi:10.4121/13663376). Shown are 50 pairs of two series near the end of the jet's calm core, where vortices roll up at its edges and the air moves up to 4 px between two images. The particle images are only about 1.5 px wide. The light sheet ends inside the image; windows that reach beyond it are left out.
+Neal et al. (2015) photographed the same air jet with two PIV systems at the same time. The second system had almost four times as many pixels per mm and averaged over five image pairs. Its error is several times smaller, so it can serve as the truth. The images were made to test how well programs estimate their uncertainty (Sciacchitano et al. 2015) and are free to use (CC0, 4TU.ResearchData, doi:10.4121/13663376). The table shows 50 pairs of two series near the end of the calm core of the jet. There, vortices roll up at its edges, and the air moves up to 4 px between two images. The particle images are only about 1.5 px wide. The light sheet ends inside the image, and windows that reach beyond it are left out.
 
-| Series and analysis | Rms difference [px] | Claimed uncertainty [px] | Within 1 σ (68 %) | Within 2 σ (95 %) |
+| Series and analysis | Rms difference [px] | Reported uncertainty [px] | Within 1 σ (68 %) | Within 2 σ (95 %) |
 | --- | ---: | ---: | ---: | ---: |
 | few particles, pivrust default | 0.146 | 0.0661 | 39.2 % | 65.8 % |
 | few particles, pivrust accurate | 0.167 | 0.0701 | 37.8 % | 61.7 % |
@@ -151,11 +154,11 @@ Neal et al. (2015) photographed the same air jet with two PIV systems at once. T
 | many particles, PIVlab | 0.219 | – | – | – |
 | many particles, OpenPIV | 0.452 | – | – | – |
 
-The difference contains the error of the reference and the small structures that a window of 32 px, almost half as wide as the jet, cannot resolve. The claimed uncertainty knows about neither, and not about peak locking. It is therefore too small here: **treat it as the random part of the error, not as all of it**.
+The difference includes the error of the reference. It also includes small structures that a window of 32 px, almost half as wide as the jet, cannot resolve. The reported uncertainty covers neither of these, nor does it cover peak locking, so it is too small here. **Treat it as the random part of the error, not as the whole error.**
 
 ## Finding wrong vectors
 
-The normalised median test compares a vector with its neighbours (Westerweel & Scarano 2005). A strict test also rejects right vectors, mostly where the velocity has a maximum or a minimum; a lenient one keeps wrong ones. The authors recommend a threshold of 2 with an allowed scatter of 0.1 px. The defaults of pivrust are 2.5 and 0.2 px, chosen on synthetic images like those in the last rows. The standard images had no part in the choice. A vector is wrong here if it is off by 1 px or more.
+The normalised median test compares a vector with its neighbours (Westerweel & Scarano 2005). If the test is too strict, it also rejects right vectors, mostly where the velocity has a maximum or a minimum. If it is too lenient, it keeps wrong ones. The authors recommend a threshold of 2 with an allowed scatter of 0.1 px. The defaults of pivrust are 2.5 and 0.2 px. They were chosen on synthetic images like those in the last rows, without using the standard images. In this table, a vector is wrong if it is off by 1 px or more.
 
 | Images | Wrong before | 2 and 0.1 px: right ones rejected | Wrong after | 2.5 and 0.2 px: right ones rejected | Wrong after |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -174,7 +177,7 @@ The normalised median test compares a vector with its neighbours (Westerweel & S
 
 ## Displacements between whole pixels
 
-Every PIV method must find displacements between whole pixels, and the usual fault is **peak locking**: results drift towards whole numbers when particle images are too small (Westerweel 1997). Images of 512 × 512 px with 0.04 particles per px and 1 % camera noise are displaced by 0 to 2 px and analysed with the default settings (windows of 64 and 32 px, two repetitions).
+Every PIV method has to measure displacements between whole pixels. The usual problem is **peak locking**: if the particle images are too small, the results drift towards whole numbers (Westerweel 1997). For this test, images of 512 × 512 px with 0.04 particles per px and 1 % camera noise are displaced by 0 to 2 px. They are analysed with the default settings (windows of 64 and 32 px, two repetitions).
 
 ![Bias against displacement for particle images of 1.0 and 2.5 px](charts/subpixel_bias.svg)
 
@@ -185,7 +188,7 @@ Every PIV method must find displacements between whole pixels, and the usual fau
 
 ## Size of the particle images
 
-The textbooks advise particle images of about 2 px: smaller ones lock to whole pixels, larger ones have blunt correlation peaks (Willert and Gharib 1991; Raffel et al. 2018). That holds for one correlation of undeformed windows, and it is what comes out here. Repeated deformation removes most of the error that grows with the diameter, so images up to 6 px do no harm any more, unless particles are lost between the images. Windows of 32 px, displacements of 0.1 to 3.5 px, 0.03 particles per px, 1 % camera noise.
+Textbooks recommend particle images of about 2 px, because smaller ones lock to whole pixels and larger ones have blunt correlation peaks (Willert and Gharib 1991; Raffel et al. 2018). This is true for a single correlation of undeformed windows, and the test confirms it. Repeated deformation removes most of the error that grows with the diameter. Particle images of up to 6 px then do no harm, unless particles are lost between the images. The test uses windows of 32 px, displacements of 0.1 to 3.5 px, 0.03 particles per px and 1 % camera noise.
 
 ![Error against particle image diameter for three analyses](charts/diameter.svg)
 
@@ -197,7 +200,7 @@ The textbooks advise particle images of about 2 px: smaller ones lock to whole p
 
 ## Particles per window
 
-Keane and Adrian (1992) showed that the share of right vectors depends on one number, the particle **pairs** in a window: the particles in it, times the share that does not leave the window, times the share that does not leave the light sheet. More than seven give over 95 % right vectors. Here a single correlation of 32 px windows without any check looks for a displacement of 8 px (so 75.0 % of the particles stay in the window) with three shares of lost particles. A vector is right if it is off by less than 1 px.
+Keane and Adrian (1992) showed that the share of right vectors depends on a single number: the particle **pairs** in a window. This is the number of particles in the window, times the share that does not leave the window, times the share that does not leave the light sheet. More than seven pairs give over 95 % right vectors. In this test, a single correlation of 32 px windows, without any checks, has to find a displacement of 8 px, so 75.0 % of the particles stay in the window. Three different shares of the particles are lost. A vector is right if it is off by less than 1 px.
 
 ![Share of right vectors against particle pairs per window](charts/particles.svg)
 
@@ -214,11 +217,13 @@ Keane and Adrian (1992) showed that the share of right vectors depends on one nu
 | 10 | 99.9 % | 99.6 % | 96.3 % |
 | 12 | 99.9 % | 99.8 % | 97.7 % |
 
-The rule holds with up to 25 % lost particles. With half of them lost, seven pairs give only 93.3 %, because every lost particle also adds noise to the correlation; ten pairs are needed then. In several passes the later ones follow the particles, and the median test repairs single wrong vectors, so fewer pairs suffice.
+The rule holds with up to 25 % lost particles. If half of them are lost, seven pairs give only 93.3 %, because every lost particle also adds noise to the correlation. In that case, ten pairs are needed. An analysis with several passes needs fewer pairs, because the later passes follow the particles and the median test repairs single wrong vectors.
 
 ## Noise and lost particles
 
-The test of PIVlab's correlation settings (Thielicke and Sonntag 2021, section 2.2). The images are made anew from the parameters in the scripts that belong to the paper: 600 × 600 px, 30000 particles of 3 ± 0.5 px, most of them faint, a displacement of 0 to 3.8 px along `y`, and six qualities. From the first to the last the noise grows to a variance of 0.025 (16 % of full scale) and the brightness of the particles changes more and more between the images, which the paper calls 25 % loss. Windows of 64, 32 and 24 px after contrast equalisation with tiles of 20 px. No vectors are rejected; those off by more than 1 px count as wrong. 25 pairs per quality, 500 in the paper; the faint glow behind the particles there is left out.
+This is the test that the authors of PIVlab use for its correlation settings (Thielicke and Sonntag 2021, section 2.2). The images are created again from the parameters in the scripts of the paper. They have 600 × 600 px and 30000 particles of 3 ± 0.5 px, most of them faint, which move by 0 to 3.8 px along `y`. There are six levels of image quality. From the first to the last, the noise grows to a variance of 0.025 (16 % of full scale), and the brightness of the particles changes more and more between the images, which the paper calls 25 % loss.
+
+The windows are 64, 32 and 24 px, after contrast equalisation with tiles of 20 px. No vectors are rejected, and those off by more than 1 px count as wrong. There are 25 pairs per quality, compared with 500 in the paper. The faint glow behind the particles in the paper is left out.
 
 ![Share of wrong vectors against image quality](charts/robustness.svg)
 
@@ -236,7 +241,7 @@ The test of PIVlab's correlation settings (Thielicke and Sonntag 2021, section 2
 
 ## Very few particles: ensemble correlation
 
-The test of PIVlab's ensemble correlation (Thielicke and Sonntag 2021, section 2.1). Again the images are made anew from the script of the paper: 75 pairs of 400 × 400 px with 39 particles each, less than one per window of 64 px, in a steady flow of two vortices of 5 px that turn against each other. No single pair can be analysed. Adding the correlations of all pairs before looking for the peak (Meinhart et al. 2000) recovers the flow. Windows of 64 px, twice, without any check.
+This is the test that the authors of PIVlab use for ensemble correlation (Thielicke and Sonntag 2021, section 2.1). The images are again created from the script of the paper: 75 pairs of 400 × 400 px with only 39 particles each, which is less than one per window of 64 px. They show a steady flow of two vortices of 5 px that turn in opposite directions. No single pair can be analysed. Adding up the correlations of all pairs before looking for the peak (Meinhart et al. 2000) recovers the flow. The windows are 64 px in two passes, without any checks.
 
 | Error of the speed, mean ± standard deviation | pivrust | PIVlab, same images | PIVlab, published |
 | --- | ---: | ---: | ---: |
@@ -245,9 +250,9 @@ The test of PIVlab's ensemble correlation (Thielicke and Sonntag 2021, section 2
 
 ## Uncertainty on synthetic images
 
-Each vector comes with a standard uncertainty from the statistics of its correlation (Wieneke 2015). If it is right, 68 % of the errors are no larger than the uncertainty and 95 % are no larger than twice as much. Default settings, four image pairs per row; the usual images have 0.04 particles per px of 2.5 px and 2 % noise.
+Each vector has a standard uncertainty that is estimated from its correlation (Wieneke 2015). If this estimate is right, 68 % of the errors are no larger than the uncertainty, and 95 % are no larger than twice the uncertainty. The test uses the default settings and four image pairs per row. The usual images have 0.04 particles per px, particle images of 2.5 px and 2 % noise.
 
-| Images | Actual rms error [px] | Claimed [px] | Within 1 σ (68 %) | Within 2 σ (95 %) |
+| Images | Actual rms error [px] | Reported [px] | Within 1 σ (68 %) | Within 2 σ (95 %) |
 | --- | ---: | ---: | ---: | ---: |
 | usual images | 0.0117 | 0.0105 | 60.0 % | 88.2 % |
 | no noise | 0.00456 | 0.00430 | 61.2 % | 91.2 % |
@@ -258,11 +263,11 @@ Each vector comes with a standard uncertainty from the statistics of its correla
 | shear of 0.03 px/px | 0.0116 | 0.0103 | 60.6 % | 90.0 % |
 | vortex | 0.0116 | 0.0106 | 61.6 % | 90.5 % |
 
-The claimed uncertainty follows the actual error over a factor of more than ten, and is 5 to 20 % too small.
+The reported uncertainty follows the actual error over a range of more than a factor of ten, and it is 5 to 20 % too small.
 
 ## Correlation and optical flow
 
-Wavelet-based optical flow (Schmidt and Sutton 2019, 2020) is the second method in pivrust, a port of the solver in PIVlab whose results are compared with that solver's in the tests of the library. Here both methods analyse the same vortex (peak 3.4 px, core radius 45 px) with their default settings. On this smooth flow correlation is more accurate at every noise level. Optical flow is for images whose structures are too small for windows, and gives a vector at every pixel.
+Wavelet-based optical flow (Schmidt and Sutton 2019, 2020) is the second method in pivrust. It is a port of the solver in PIVlab, and the tests of the library compare the results of both. Here, correlation and optical flow analyse the same vortex (peak 3.4 px, core radius 45 px) with their default settings. In this smooth flow, correlation is more accurate at every noise level. Optical flow is meant for images with structures that are too small for windows, and it gives a vector at every pixel.
 
 | Camera noise | Correlation, rms error [px] | Optical flow, rms error [px] |
 | --- | ---: | ---: |
@@ -276,7 +281,8 @@ Data:
 
 - 3rd and 4th International PIV Challenge, cases A4 and F: [pivchallenge.org](http://www.pivchallenge.org/). No licence is
   stated, so the images are downloaded when needed and are not part of this repository.
-- Standard images of the Visualization Society of Japan: [vsj.jp/~pivstd](http://www.vsj.jp/~pivstd/). Likewise.
+- Standard images of the Visualization Society of Japan: [vsj.jp/~pivstd](http://www.vsj.jp/~pivstd/). No
+  licence is stated here either, so the same applies.
 - Neal D. R., Sciacchitano A., Smith B. L., Scarano F.: collaborative framework for PIV uncertainty quantification, the
   experimental database. 4TU.ResearchData, CC0. [doi:10.4121/13663376](https://doi.org/10.4121/13663376)
 - Thielicke W.: test cases for the 2021 PIVlab paper. figshare, no licence stated; only the parameters and the published

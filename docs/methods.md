@@ -1,43 +1,47 @@
 # Methods
 
-What pivrust calculates, and the papers it comes from. Names in `code` are settings.
+This page describes what pivrust calculates and names the papers behind each method. Names in `code` are settings.
 
 ## Conventions
 
-The centre of the first pixel is (0, 0); x points right and y down. A displacement is in px per image pair and belongs to the
-point midway between the two positions of the particles. `NaN` marks a missing vector, and its status says why:
+The centre of the first pixel is (0, 0). x points right and y points down. Displacements are in px per image pair, and each one
+belongs to the point midway between the two positions of the particles. `NaN` marks a missing vector. The status of a vector says
+where its value comes from:
 
 | Status | Meaning | Counts as measured |
 | --- | --- | --- |
 | `valid` | Passed all checks | yes |
 | `second_peak` | The highest correlation peak failed the checks, the second one passed | yes |
 | `replaced` | Filled in from its neighbours | no |
-| `rejected` | Failed a check and is empty | no |
-| `masked` | Under the mask | no |
+| `rejected` | Failed a check and was left empty | no |
+| `masked` | Lies under the mask | no |
 
 ## Correlation
 
 **Windows.** Each pass correlates windows of the two images by FFT (Willert & Gharib 1991). `circular` treats a window as
-periodic. `linear` pads it with zeros and divides by the overlapping area, which removes the bias towards zero. Pixels
-from under the mask or beyond the border get the mean of the rest and so add nothing.
+periodic. `linear` pads it with zeros and divides by the overlapping area, which removes the bias towards zero. Pixels under
+the mask or beyond the border are set to the mean of the other pixels, so they do not affect the correlation.
 
 **Passes.** From the second pass on, both images are deformed by half of the displacement found so far, one forwards and one
-backwards (Scarano 2002). This makes the result second-order accurate (Wereley & Meinhart 2001). The displacement between
-grid points is a cubic spline. Before that, a local parabola fit (Savitzky & Golay 1964) over about one window damps what the windows cannot
-resolve; without it, repeated passes amplify noise (Schrijer & Scarano 2008). The last pass is repeated `refinements` times.
+backwards (Scarano 2002). This makes the result second-order accurate (Wereley & Meinhart 2001). The displacement is first
+smoothed by a local parabola fit (Savitzky & Golay 1964) over about one window, which damps whatever the windows cannot resolve.
+Without this step, repeated passes amplify noise (Schrijer & Scarano 2008). A cubic spline then gives the displacement between grid
+points. The last pass is repeated `refinements` times.
 
-**Reading between pixels.** `sinc` over 8 × 8 pixels (default), `cubic` B-spline (Unser 1999), `linear`, or `none`,
+**Image interpolation.** Deformed images need brightness values between pixels. The choices are `sinc` over 8 × 8 pixels (default), `cubic` B-spline (Unser 1999), `linear`, or `none`,
 which shifts windows by whole pixels only.
 
-**Peaks.** A Gaussian through three points along each axis finds the peak between pixels. `gauss2d` fits a slanted elliptic
-Gaussian through nine points (Nobach & Honkanen 2005). `parabola` and `centroid` are biased and there for comparison.
+**Peaks.** A Gaussian through three points along each axis gives the position of the peak to a fraction of a pixel. `gauss2d` fits
+a rotated elliptic Gaussian to nine points instead (Nobach & Honkanen 2005). `parabola` and `centroid` are biased and are only
+included for comparison.
 
 **Options**
 
-- `repeated_correlation` multiplies the correlation of a window with those of four windows shifted by a quarter (Hart 2000).
+- `repeated_correlation` multiplies the correlation of a window by those of four windows that are shifted by a quarter of its size
+  (Hart 2000).
 - `phase_filter` keeps the phase of the correlation and weights it by the spectrum of particle images of a given
   diameter (Eckstein & Vlachos 2009).
-- `weighting = "gaussian"` weights the pixels of a window by a Gaussian that falls to e⁻² at the middle of its sides.
+- `weighting = "gaussian"` gives the centre of a window more weight. The Gaussian falls to e⁻² at the middle of each side.
 - `ignore_stationary` skips the correlation peak at zero displacement.
 
 **Ensemble correlation** adds the correlation planes of all pairs before looking for the peak, in every pass (Meinhart et al.
@@ -45,45 +49,47 @@ Gaussian through nine points (Nobach & Honkanen 2005). `parabola` and `centroid`
 
 ## Uncertainty
 
-If two windows match, their correlation falls off equally on both sides of the peak. Each pixel contributes to the
-difference between the sides, and the scatter of the contributions tells how far the peak may have moved by chance (Wieneke
-2015). Contributions up to 4 px apart are treated as related. The result is one standard deviation per component.
+If two windows match, their correlation falls off equally on both sides of the peak. Each pixel contributes a little to the
+difference between the two sides, and the scatter of these contributions shows how far the peak may have moved by chance (Wieneke
+2015). Contributions up to 4 px apart are treated as correlated. The result is one standard deviation per component.
 
-One addition to the paper: repeated deformation makes the scatter of the vectors grow, by a factor that follows from the
-response of the window and of the damping. The uncertainty is multiplied by it.
+pivrust adds one step to the published method. Repeated deformation increases the scatter of the vectors by a factor that can be
+calculated from the response of the window and of the smoothing, so the uncertainty is multiplied by this factor.
 
 ## Checks and repair
 
-- **Normalised median test** (Westerweel & Scarano 2005): the distance from the median of the neighbours, divided by their
-  median deviation plus an allowed scatter. Two changes. The defaults are 2.5 and 0.2 px instead of 2 and 0.1 px, because
-  the published values reject many good vectors where the velocity has an extremum; the
-  [validation](validation.md#finding-wrong-vectors) compares both. And at edges and beside gaps, where the neighbours lie on one
-  side, the local gradient is removed first.
-- Distance from the mean of the field in standard deviations, limits for u and v, lowest correlation, lowest peak ratio.
-- Between passes the median test always runs with its default values.
-- **Filling** bends the field as little as possible: least squares on second differences.
-- **Smoothing** is a penalised least-squares fit whose strength is chosen by cross-validation (Garcia 2010).
+- **Normalised median test** (Westerweel & Scarano 2005). It takes the distance of a vector from the median of its neighbours and
+  divides it by their median deviation plus an allowed scatter. pivrust changes the published test in two ways:
+  - The defaults are 2.5 and 0.2 px instead of 2 and 0.1 px. The published values reject many good vectors where the velocity has a
+    maximum or minimum. The [validation](validation.md#finding-wrong-vectors) compares both.
+  - At edges and beside gaps, where all neighbours lie on one side, the local gradient is removed first.
+- **Other checks**: the distance from the mean of the field in standard deviations, limits for u and v, the lowest correlation and
+  the lowest peak ratio.
+- **Between passes**, the median test always runs with its default values.
+- **Filling** uses least squares on second differences, which bends the field as little as possible.
+- **Smoothing** is a penalised least-squares fit. Cross-validation chooses its strength (Garcia 2010).
 
 ## Optical flow
 
-Wavelet-based optical flow (wOFV) describes the displacement by wavelets and minimises the difference between the deformed
-images plus a penalty from the viscous term of the flow (Schmidt & Sutton 2019, 2020; Nicolas et al. 2023). The code follows
-PIVlab's and agrees with its MATLAB original on test images. `smoothness` weights the penalty. Large images are
-solved in patches that are blended.
+Wavelet-based optical flow (wOFV) describes the displacement by wavelets. It minimises the difference between the deformed images
+plus a penalty based on the viscous term of the flow (Schmidt & Sutton 2019, 2020; Nicolas et al. 2023). `smoothness` sets the
+weight of the penalty. Large images are solved in patches, which are then blended. The code follows the version in PIVlab and
+agrees with that MATLAB code on test images.
 
 ## Image preparation
 
-Contrast-limited adaptive histogram equalisation (Zuiderveld 1994), subtraction of a blurred copy, intensity capping (Shavit
-et al. 2007), an adaptive noise filter (Lee 1980), Gaussian blur, median filter, stretching, local normalisation, inversion,
-and subtraction of the minimum, mean or median over the series.
+The filters are contrast-limited adaptive histogram equalisation (Zuiderveld 1994), subtraction of a blurred copy, intensity
+capping (Shavit et al. 2007), an adaptive noise filter (Lee 1980), Gaussian blur, a median filter, contrast stretching, local
+normalisation and inversion. The background can be the minimum, mean or median over the series.
 
-**Flat views.** Known points of a target give the map from the image to a plane, either as a perfect lens sees it (4 points) or as
-a cubic polynomial for bent views (10 points; Soloff et al. 1997 for one plane).
+**Images taken at an angle.** Known points on a target give the map from the image to a flat plane. This is either a perspective
+view, as through a perfect lens (at least 4 points), or a cubic polynomial for distorted views (at least 10 points; Soloff et al.
+1997 for one plane).
 
 ## Quantities
 
-Derivatives are central differences or, with less than half the scatter, the slope of a line through five points (Raffel et al. 2018).
-In two dimensions:
+Derivatives are central differences or, with less than half the scatter, the slope of a line fitted to five points (Raffel et al.
+2018). In two dimensions:
 
 | Quantity | Definition |
 | --- | --- |
@@ -94,20 +100,20 @@ In two dimensions:
 | Q criterion | −((∂u/∂x)² + (∂v/∂y)²)/2 − ∂u/∂y ∂v/∂x (Hunt et al. 1988) |
 | Swirling strength | Imaginary part of the eigenvalues of the velocity gradient (Zhou et al. 1999) |
 
-**Statistics** are updated field by field (Welford 1962). Turbulent kinetic energy is that of the two measured components,
-(u'u' + v'v')/2. Only measured vectors count.
+**Statistics** are updated field by field (Welford 1962) and use measured vectors only. The turbulent kinetic energy contains the
+two measured components: (u'u' + v'v')/2.
 
 ## Suggested settings
 
-The image's resemblance to itself when shifted gives the particle diameter, and the peaks that stand out from the noise give the
-density. The last window holds about ten particles, since more than seven must appear in both images (Keane & Adrian 1992).
-Two quick analyses find the largest displacement; the first window is four times as wide.
+The autocorrelation of the image gives the particle diameter, and the number of peaks that stand out from the noise gives the
+density. The last window is chosen to hold about ten particles, because more than seven must appear in both images (Keane & Adrian
+1992). Two quick analyses find the largest displacement, and the first window is made four times as wide.
 
 ## Metal cutting
 
-`machining` finds the shear zone in the velocity field of a chip, fits the profile of the strain rate across it, follows slip
-lines, and gives shear angle, strain and forces after Merchant (1945), and temperatures by a heat balance. It was written for
-high-speed recordings of orthogonal cutting. It has unit tests but **no validation on open data yet**.
+The module `machining` was written for high-speed recordings of orthogonal cutting. It finds the shear zone in the velocity field
+of a chip, fits the profile of the strain rate across it and follows slip lines. It also gives the shear angle, strain and forces
+after Merchant (1945), and temperatures from a heat balance. It has unit tests, but it has **not yet been validated on open data**.
 
 ## References
 

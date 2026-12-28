@@ -1,4 +1,4 @@
-//! `config` and `suggest`: recipes.
+//! `config` and `suggest`: settings files.
 
 use std::path::PathBuf;
 
@@ -19,7 +19,7 @@ pub fn preset(name: PresetName) -> Settings {
     }
 }
 
-/// Read a recipe. Whatever is wrong with its content is wrong usage.
+/// Read a settings file. Whatever is wrong with its content is wrong usage.
 pub fn read(path: &std::path::Path) -> Result<Config, Failure> {
     Config::read(path).map_err(|e| match e {
         pivrust::Error::Format { .. } => Failure::usage(e.to_string()),
@@ -38,7 +38,7 @@ pub struct Args {
     /// Replace an existing file
     #[arg(long)]
     force: bool,
-    /// Check a recipe instead of writing one
+    /// Check a settings file instead of writing one
     #[arg(long, value_name = "FILE", conflicts_with_all = ["preset", "output"])]
     check: Option<PathBuf>,
 }
@@ -55,7 +55,10 @@ impl Args {
             if let Some(view) = &config.rectify {
                 view.build()?;
             }
-            return Ok(Report::new(format!("{} is a valid recipe", name(path)), to_value(&config).unwrap_or_default()));
+            return Ok(Report::new(
+                format!("{} is a valid settings file", name(path)),
+                to_value(&config).unwrap_or_default(),
+            ));
         }
         let config = Config { piv: preset(self.preset), ..Config::default() };
         let json = to_value(&config).unwrap_or_default();
@@ -76,7 +79,7 @@ pub struct Suggest {
     first: PathBuf,
     /// Second image
     second: PathBuf,
-    /// Write the suggested recipe to this file
+    /// Write the suggested settings to this file
     #[arg(long, short, value_name = "FILE")]
     output: Option<PathBuf>,
     /// Replace an existing file

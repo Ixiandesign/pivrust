@@ -8,7 +8,7 @@ may be copied into the crates ([rule](../CONTRIBUTING.md)).
 
 ## Data
 
-`DATA` is any folder with 15 GB of space; the examples use `data` in the repository, which Git ignores.
+`DATA` is any folder with 15 GB of free space. The examples use `data` in the repository, which Git ignores.
 
 ```sh
 cargo run --release -p pivrust-validation -- --data data   # PIV Challenge, VSJ standard images, air jet, PIVlab's own test
@@ -30,7 +30,8 @@ python benchmarks/prepare.py data                          # the same layout for
 
 ## Programs
 
-`TOOLS` holds one Python 3.12 environment per program, so that their requirements do not mix, and the two programs that are not on PyPI.
+`TOOLS` holds one Python 3.12 environment per program, so that their dependencies do not mix. It also holds the two programs that are
+not on PyPI.
 
 ```sh
 cd data/tools
@@ -55,29 +56,30 @@ cd benchmarks
 cargo build --release -p pivrust-validation --bin pivrust-bench
 ./run_fields.sh ../data/tools ../data/bench ../data/results        # every setting on every case
 PROGRAMS="pivrust openpiv" ONLY="default" ./run_fields.sh ../data/tools ../data/bench ../data/results channel_clean channel_noisy
-QUICK=1 ./run_speed.sh ../data/tools ../data/bench ../data/quick   # tries whether everything runs
+QUICK=1 ./run_speed.sh ../data/tools ../data/bench ../data/quick   # checks that everything runs
 ./run_speed.sh ../data/tools ../data/bench ../data/results         # with nothing else running
 python judge.py ../data ../data/results                            # errors, in results/accuracy.json and ensemble.json
 python report.py ../data/results ../docs                           # tables and charts of docs/benchmarks.md and README.md
 ```
 
-Every program runs as its documentation says. That includes the numbers of processes: as many as there are threads for Python programs, and as many
-workers as MATLAB starts by itself for PIVlab. fluidimage needs `OMP_NUM_THREADS=1`, without which it was up to 15 times slower here.
-`ONLY="fast;default"` measures only these settings.
+Every program runs the way its documentation recommends. This includes the number of processes: Python programs get as many as there
+are threads, and PIVlab gets as many workers as MATLAB starts by itself. fluidimage needs `OMP_NUM_THREADS=1`. Without it, fluidimage
+was up to 15 times slower on this computer. `ONLY="fast;default"` measures these settings only.
 
-`tools/run_NAME` runs one program. The settings are at its top, with where they come from. To add a program, write a runner that
-returns x, y, u, v for two images and check its places with `judge.py --places`.
+`tools/run_NAME` runs one program. Its settings are at the top of the file, together with their source. To add a program, write a
+runner that returns x, y, u, v for two images, and check the positions with `judge.py --places`.
 
 ### Keeping the processor free
 
-A time means little if another program takes cores meanwhile, or if Windows slows the measured one down. `run_speed.sh` therefore starts
-`tools/full_speed.py`, which does three things for the measured programs and changes no other:
+Timings mean little if another program is using the processor at the same time, or if Windows slows the measured program down.
+`run_speed.sh` therefore starts `tools/full_speed.py`, which does three things for the measured programs and leaves all others alone:
 
-- It gives them high priority, so others get only the time that they leave. As a test, 12 other threads were kept busy: at normal priority
-  pivrust then got 8 of the 16 threads, and at high priority it took as long as alone. The desktop may respond slowly meanwhile;
-  `PRIORITY=normal` or `PRIORITY=above` before the command changes that.
-- It switches off the power saving by which Windows 11 runs programs without a window on slow cores. That alone doubled the times here.
-- It writes to `RESULTS/load.txt` every 10 s how many threads the measured programs and all others kept busy, which others took most,
-  and how much memory was free. Repeat what was disturbed.
+- It gives them high priority, so that other programs only get the time that is left. As a test, 12 other threads were kept busy. At
+  normal priority, pivrust got 8 of the 16 threads. At high priority, it was as fast as when it ran alone. The desktop may respond
+  slowly during the measurement. To change that, put `PRIORITY=normal` or `PRIORITY=above` before the command.
+- It switches off a power-saving feature of Windows 11 that runs programs without a window on slow cores. This feature alone doubled
+  the times on this computer.
+- Every 10 s, it writes to `RESULTS/load.txt` how many threads the measured programs and all others kept busy, which other programs
+  used the most, and how much memory was free. Repeat any measurement that was disturbed.
 
-Priority does not protect memory or the graphics card. Close what needs either.
+A high priority does not protect memory or the graphics card, so close other programs that need them.

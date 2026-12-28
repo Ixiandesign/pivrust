@@ -82,7 +82,7 @@ impl std::fmt::Display for Reason {
             Self::PeakRatio => "second peak too high",
             Self::Deviation => "too far from the mean",
             Self::Neighbours => "unlike its neighbours",
-            Self::ByHand => "taken out by hand",
+            Self::ByHand => "removed by hand",
         })
     }
 }

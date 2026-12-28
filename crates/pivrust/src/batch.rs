@@ -1,4 +1,4 @@
-//! Many images, one recipe.
+//! Many images with the same settings.
 
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
@@ -47,7 +47,8 @@ pub struct Frames {
     list: Vec<(PathBuf, usize, String)>,
 }
 
-const EXTENSIONS: [&str; 6] = ["png", "tif", "tiff", "bmp", "jpg", "jpeg"];
+/// Endings of the image files that [`Frames::open`] takes from a folder, in lower case.
+pub const EXTENSIONS: [&str; 6] = ["png", "tif", "tiff", "bmp", "jpg", "jpeg"];
 
 /// Compare names so that `im2` comes before `im10`.
 pub fn natural_order(a: &str, b: &str) -> Ordering {
@@ -167,7 +168,7 @@ pub struct Shared {
 }
 
 impl Shared {
-    /// Prepare for a recipe and a series.
+    /// Prepare for these settings and this series.
     ///
     /// # Errors
     /// If an image, the mask or the calibration points cannot be used.
@@ -226,7 +227,7 @@ fn finish(config: &Config, mut field: VectorField) -> Result<VectorField> {
     Ok(config.calibration.apply(&field))
 }
 
-/// Run a recipe over a series and hand over each result, in order. Pairs are analysed side by side, as many as there are
+/// Analyse a series and hand over each result, in order. Pairs are analysed side by side, as many as there are
 /// processor cores. Set `cancel` to stop early.
 ///
 /// # Errors
@@ -239,7 +240,7 @@ pub fn run(
 ) -> Result<()> {
     let pairs = config.pairing.pairs(frames.len());
     if pairs.is_empty() {
-        return Err(Error::Size(format!("{} image(s) give no pair", frames.len())));
+        return Err(Error::Size(format!("no pair can be made from {} image(s)", frames.len())));
     }
     let shared = Shared::new(config, frames, &pairs)?;
     let stopped = || cancel.load(atomic::Ordering::Relaxed);

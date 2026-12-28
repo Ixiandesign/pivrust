@@ -123,7 +123,8 @@ impl Rectify {
     }
 }
 
-/// A complete recipe from images to vector fields. Every part has a default, so a file needs to name only what differs.
+/// All settings of an analysis, from images to vector fields. Every part has a default, so a file only needs to name what
+/// differs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {

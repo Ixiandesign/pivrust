@@ -221,6 +221,10 @@ fn settings_that_make_no_sense_are_refused_by_name() {
     assert_eq!(name(Settings { passes: vec![Pass::new((32, 64), (16, 0))], ..Settings::default() }), "passes");
     assert_eq!(name(Settings { passes: vec![Pass::new((32, 16), (16, 24))], ..Settings::default() }), "passes");
     assert_eq!(name(Settings { max_masked: 1.5, ..Settings::default() }), "max_masked");
+    for x in [21, usize::MAX - 15] {
+        let roi = Some(Roi { x, y: 0, width: 80, height: 80 });
+        assert_eq!(name(Settings { roi, ..Settings::default() }), "roi");
+    }
     let small = Image::from_fn(50, 100, |_, _| 0.0);
     assert!(matches!(analyze(&a, &small, None, &Settings::default()), Err(Error::Size(_))));
     assert!(matches!(analyze(&a, &b, Some(&Mask::none(5, 5)), &Settings::default()), Err(Error::Size(_))));

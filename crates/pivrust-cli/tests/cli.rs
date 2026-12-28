@@ -125,8 +125,26 @@ fn results_are_not_overwritten_without_being_asked() {
     ok(&here, "run images -o out");
     assert!(fails(&here, "run images -o out", 1).contains("--force"));
     ok(&here, "run images -o out --force");
-    ok(&here, "config -o recipe.toml");
-    assert!(fails(&here, "config -o recipe.toml", 1).contains("--force"));
+    ok(&here, "config -o settings.toml");
+    assert!(fails(&here, "config -o settings.toml", 1).contains("--force"));
+}
+
+#[test]
+fn inputs_of_the_same_name_do_not_replace_each_other() {
+    let here = uniform("same_name", 1);
+    for (folder, image) in [("a", "image_0001_a.png"), ("b", "image_0001_b.png")] {
+        std::fs::create_dir(here.join(folder)).unwrap();
+        std::fs::copy(here.join("images").join(image), here.join(folder).join("i.png")).unwrap();
+        std::fs::copy(here.join("images/truth.csv"), here.join(folder).join("f.csv")).unwrap();
+    }
+    for line in
+        ["clean a/f.csv b/f.csv -o out", "derive a/f.csv b/f.csv -o out -q speed", "preprocess a/i.png b/i.png -o out"]
+    {
+        for force in ["", " --force"] {
+            assert!(fails(&here, &format!("{line}{force}"), 2).contains("would both be written"), "{line}{force}");
+        }
+    }
+    assert!(!here.join("out").exists());
 }
 
 #[test]
@@ -160,16 +178,16 @@ fn wrong_usage_is_json_for_a_program_that_asked_for_it() {
 }
 
 #[test]
-fn settings_are_suggested_as_a_recipe() {
+fn suggested_settings_can_be_used_as_a_file() {
     let here = uniform("suggest", 1);
-    let found = json(&here, "suggest images/image_0001_a.png images/image_0001_b.png -o recipe.toml");
+    let found = json(&here, "suggest images/image_0001_a.png images/image_0001_b.png -o settings.toml");
     assert!((number(&found, "largest_displacement") - 3.8).abs() < 0.5);
-    ok(&here, "run images -o out --config recipe.toml");
-    ok(&here, "config --check recipe.toml");
+    ok(&here, "run images -o out --config settings.toml");
+    ok(&here, "config --check settings.toml");
 }
 
 #[test]
-fn recipes_start_from_a_preset() {
+fn settings_files_start_from_a_preset() {
     let here = folder("presets");
     assert!(ok(&here, "config").contains("[[piv.passes]]"));
     assert_ne!(ok(&here, "config --preset fast"), ok(&here, "config --preset accurate"));

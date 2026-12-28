@@ -27,6 +27,7 @@ fn cropping_keeps_the_pixels_of_the_region() {
     assert_eq!((part.width(), part.height()), (3, 2));
     assert_eq!(part.data(), [21.0, 22.0, 23.0, 31.0, 32.0, 33.0]);
     assert!(image.crop(Roi { x: 3, y: 0, width: 3, height: 1 }).is_err());
+    assert!(image.crop(Roi { x: usize::MAX, y: 0, width: 2, height: 1 }).is_err());
 }
 
 #[test]

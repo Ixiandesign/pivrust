@@ -192,13 +192,15 @@ pub fn robustness(store: &Store) -> Result<Section, Box<dyn Error>> {
         title: "Noise and lost particles",
         blocks: vec![
             Block::Text(format!(
-                "The test of PIVlab's correlation settings (Thielicke and Sonntag 2021, section 2.2). The images are made anew \
-                 from the parameters in the scripts that belong to the paper: 600 × 600 px, 30000 particles of 3 ± 0.5 px, most \
-                 of them faint, a displacement of 0 to 3.8 px along `y`, and six qualities. From the first to the last the noise \
-                 grows to a variance of 0.025 (16 % of full scale) and the brightness of the particles changes more and more \
-                 between the images, which the paper calls 25 % loss. Windows of 64, 32 and 24 px after contrast equalisation \
-                 with tiles of 20 px. No vectors are rejected; those off by more than 1 px count as wrong. {SHIFTS} pairs per \
-                 quality, 500 in the paper; the faint glow behind the particles there is left out."
+                "This is the test that the authors of PIVlab use for its correlation settings (Thielicke and Sonntag \
+                 2021, section 2.2). The images are created again from the parameters in the scripts of the paper. \
+                 They have 600 × 600 px and 30000 particles of 3 ± 0.5 px, most of them faint, which move by 0 to 3.8 \
+                 px along `y`. There are six levels of image quality. From the first to the last, the noise grows to a \
+                 variance of 0.025 (16 % of full scale), and the brightness of the particles changes more and more \
+                 between the images, which the paper calls 25 % loss.\n\nThe windows are 64, 32 and 24 px, after \
+                 contrast equalisation with tiles of 20 px. No vectors are rejected, and those off by more than 1 px \
+                 count as wrong. There are {SHIFTS} pairs per quality, compared with 500 in the paper. The faint glow \
+                 behind the particles in the paper is left out."
             )),
             Block::Chart(
                 "robustness",
@@ -211,13 +213,28 @@ pub fn robustness(store: &Store) -> Result<Section, Box<dyn Error>> {
                 },
             ),
             Block::Table {
-                head: row!["Analysis", "Bias, first quality [px]", "Bias, last", "Scatter, first [px]", "Scatter, last", "Wrong, last"],
+                head: row![
+                    "Analysis",
+                    "Bias, first quality [px]",
+                    "Bias, last",
+                    "Scatter, first [px]",
+                    "Scatter, last",
+                    "Wrong, last"
+                ],
                 rows,
             },
         ],
         checks: vec![
-            Check::new("wrong vectors in the poorest images, default", worst("pivrust, default"), Limit::AtMost(0.0462)),
-            Check::new("wrong vectors in the poorest images, accurate", worst("pivrust, accurate"), Limit::AtMost(0.0213)),
+            Check::new(
+                "wrong vectors in the poorest images, default",
+                worst("pivrust, default"),
+                Limit::AtMost(0.0462),
+            ),
+            Check::new(
+                "wrong vectors in the poorest images, accurate",
+                worst("pivrust, accurate"),
+                Limit::AtMost(0.0213),
+            ),
         ],
     })
 }
@@ -270,11 +287,12 @@ pub fn ensemble(store: &Store) -> Result<Section, Box<dyn Error>> {
         title: "Very few particles: ensemble correlation",
         blocks: vec![
             Block::Text(
-                "The test of PIVlab's ensemble correlation (Thielicke and Sonntag 2021, section 2.1). Again the images are made \
-                 anew from the script of the paper: 75 pairs of 400 × 400 px with 39 particles each, less than one per window of \
-                 64 px, in a steady flow of two vortices of 5 px that turn against each other. No single pair can be analysed. \
-                 Adding the correlations of all pairs before looking for the peak (Meinhart et al. 2000) recovers the flow. \
-                 Windows of 64 px, twice, without any check."
+                "This is the test that the authors of PIVlab use for ensemble correlation (Thielicke and Sonntag 2021, \
+                 section 2.1). The images are again created from the script of the paper: 75 pairs of 400 × 400 px \
+                 with only 39 particles each, which is less than one per window of 64 px. They show a steady flow of \
+                 two vortices of 5 px that turn in opposite directions. No single pair can be analysed. Adding up the \
+                 correlations of all pairs before looking for the peak (Meinhart et al. 2000) recovers the flow. The \
+                 windows are 64 px in two passes, without any checks."
                     .into(),
             ),
             Block::Table {
